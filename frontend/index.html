@@ -20,6 +20,22 @@
 
     <script>
       try { if (localStorage.getItem("fos-dark") === "0") document.documentElement.classList.add("light"); } catch (e) {}
+      // Vigia: se o app não abrir (arquivo não carregou ou carregamento travou), limpa o
+      // cache e recarrega da rede — no máximo uma vez por minuto, nunca em laço
+      (function () {
+        function recover() {
+          if (window.__fosReady || document.visibilityState !== "visible") return;
+          var k = "fos-boot-retry", last = +(sessionStorage.getItem(k) || 0);
+          if (Date.now() - last < 60000) return;
+          sessionStorage.setItem(k, String(Date.now()));
+          var go = function () { location.reload(); };
+          if (window.caches) caches.keys().then(function (ks) { return Promise.all(ks.map(function (c) { return caches.delete(c); })); }).then(go, go);
+          else go();
+        }
+        addEventListener("error", function (e) { var t = e.target; if (t && (t.tagName === "SCRIPT" || t.tagName === "LINK")) recover(); }, true);
+        var timer = setTimeout(recover, 6000);
+        document.addEventListener("visibilitychange", function () { clearTimeout(timer); timer = setTimeout(recover, 6000); });
+      })();
     </script>
     <style>
       *, *::before, *::after { box-sizing: border-box; }
@@ -29,15 +45,12 @@
       /* Fundo do tema desde o primeiro quadro: ao abrir/recarregar nunca pisca branco */
       html, body { background: #060C18; }
       html.light, html.light body { background: #F0F4F8; }
-      .boot { min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
-      .boot i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(99,102,241,.25); border-top-color: #6366F1; animation: boot-spin .8s linear infinite; }
-      @keyframes boot-spin { to { transform: rotate(360deg); } }
       /* Campos com 16px no celular (inclusive no login): evita o zoom automático do iPhone */
       @media (max-width: 768px) { input, select, textarea { font-size: 16px !important; } }
     </style>
   </head>
   <body>
-    <div id="root"><div class="boot" aria-label="Carregando"><i></i></div></div>
+    <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

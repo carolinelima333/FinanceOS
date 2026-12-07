@@ -7,6 +7,10 @@ import { isChunkError, recoverFromStaleBuild } from "../lib/update.js";
 export class ErrorBoundary extends Component {
   state = { error: null, reloading: false };
 
+  componentDidMount() {
+    window.__fosReady = true; // o app abriu: o vigia do index.html não precisa agir
+  }
+
   static getDerivedStateFromError(error) {
     return { error };
   }

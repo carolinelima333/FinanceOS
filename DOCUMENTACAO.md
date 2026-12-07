@@ -711,13 +711,15 @@ Log completo e filtrado de todas as ações do usuário.
 
 **Instalar no celular:** o FinanceOS é um PWA instalável.
 - `public/manifest.webmanifest` — nome, cores, `display: standalone` e ícones (`public/icons/`: 192, 512, maskable 512 e `apple-touch-icon` 180, gerados a partir do `favicon.svg`)
-- `public/sw.js` — service worker: páginas em *network-first* (sempre a versão mais nova, com cópia para abrir offline) e `/assets/*` e `/icons/*` em *cache-first*. **Nada de `/api/` é guardado em cache.** O nome do cache leva o id do build (`fos-<id>`), então cada deploy instala um SW novo e apaga o cache anterior
-- **Atualização automática** (`src/lib/update.js`): cada build gera `dist/version.json` com um id único (plugin `fos-build-version` em `vite.config.js`, também injetado no código como `__BUILD_ID__`). O app consulta `/version.json` (sem cache) ao abrir, ao voltar do segundo plano e a cada 5 minutos; se o id mudou, recarrega sozinho — mas só quando não há modal aberto nem campo em edição (senão espera e tenta de novo a cada 3 s). Um marcador em `sessionStorage` (`fos-updated-to`) impede recarregar em laço: a mesma versão só é tentada de novo após 2 minutos.
+- `public/sw.js` — service worker: páginas em *network-first* com limite de 2,5 s (depois usa a cópia guardada; também abre offline) e `/assets/*` e `/icons/*` em *cache-first*. **Nada de `/api/` é guardado em cache.** O nome do cache leva o id do build (`fos-<id>`), então cada deploy instala um SW novo e apaga o cache anterior
+- **Atualização automática** (`src/lib/update.js`), sem tela de carregamento: cada build gera `dist/version.json` com um id único (plugin `fos-build-version` em `vite.config.js`, também injetado no código como `__BUILD_ID__`). O app consulta `/version.json` (sem cache) 3 s após abrir, ao voltar do segundo plano e a cada 5 minutos. Se o id mudou, **baixa em silêncio** a página nova e os `/assets/*` que ela usa (ficam no cache do service worker) e só troca de versão **quando o app volta para a frente** (`visibilitychange` → visível), com tudo já no aparelho — a troca é praticamente instantânea. **Nunca recarrega em segundo plano** (o iPhone congela o carregamento de apps em segundo plano e a tela ficava travada) nem com modal aberto ou campo em edição. Um marcador em `sessionStorage` (`fos-updated-to`) impede recarregar em laço: a mesma versão só é tentada de novo após 2 minutos. Só roda em produção
 - **Sem tela branca após deploy:** cada deploy apaga os arquivos (`/assets/*`) da versão anterior, então uma página antiga aberta no celular falhava ao abrir uma tela carregada sob demanda. Agora:
   - as telas `lazy` do `App.jsx` capturam essa falha (`isChunkError`) e recarregam o app (`recoverFromStaleBuild`, no máximo 1 vez a cada 30 s — marcador `fos-chunk-reload`); o evento `vite:preloadError` faz o mesmo
   - `components/ErrorBoundary.jsx` envolve o app (`main.jsx`): erro de versão antiga → "Atualizando o app…" e recarrega; qualquer outro erro → mensagem com botão **Recarregar**, nunca tela vazia
   - o service worker mantém também o cache da versão anterior (apaga só os mais velhos)
-  - `index.html` pinta o fundo do tema (classe `light` no `<html>`, lida de `fos-dark` antes do React) e mostra um indicador de carregamento dentro do `#root` até o app montar Só roda em produção
+  - `index.html` pinta o fundo do tema desde o primeiro quadro (classe `light` no `<html>`, lida de `fos-dark` antes do React), sem indicador de carregamento
+  - **Vigia de abertura** (script inline no `index.html`): se um arquivo do app não carregar ou o app não montar em 6 s (com a tela visível), apaga o cache e recarrega da rede — no máximo 1 vez por minuto (`fos-boot-retry`). O `ErrorBoundary` marca `window.__fosReady` ao montar
+  - Service worker: abre a página da rede, mas se ela demorar mais de 2,5 s usa a cópia guardada (o app nunca fica esperando a rede); e nunca guarda uma resposta HTML no lugar de um arquivo de `/assets/` Só roda em produção
 - `src/lib/install.js` — registra o service worker (somente em produção), guarda o evento `beforeinstallprompt` e expõe o hook `useInstall()` com `mode`: `prompt` (Android/Chrome — abre o instalador nativo), `ios` (instruções do Safari), `manual` (outros celulares — instruções pelo menu) ou `null` (já instalado)
 - `InstallButton` (cabeçalho, 📲) e `InstallBanner` (topo do Dashboard no celular, some ao fechar — `localStorage.fos-install-dismissed`), em `components/InstallApp.jsx`
 - `index.html`: `<link rel="manifest">`, `mobile-web-app-capable`, metatags Apple e `viewport-fit=cover`
@@ -944,7 +946,8 @@ c:\Projetos\financeiro\
 │       ├── constants.js              # Temas, cores, formatadores, itens de menu
 │       ├── lib/
 │       │   ├── api.js                # Cliente HTTP — fetch wrapper com auth header
-│       │   └── install.js            # PWA: registro do service worker e hook useInstall()
+│       │   ├── install.js            # PWA: registro do service worker e hook useInstall()
+│       │   └── update.js             # Atualização automática (version.json, pré-download, troca ao voltar ao app)
 │       ├── components/
 │       │   ├── ui/                   # Base de interface: Icon, Button, Modal, Confirm
 │       │   ├── Dashboard.jsx         # Tela: visão geral financeira

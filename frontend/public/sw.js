@@ -23,13 +23,17 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // Páginas: rede primeiro (sempre a versão mais nova), cache se estiver offline
+  // Páginas: rede primeiro (versão mais nova), mas se a rede demorar mais de 2,5 s
+  // abre a cópia guardada — o app nunca fica esperando a rede para aparecer.
+  // A versão nova chega pela atualização automática (src/lib/update.js).
   if (req.mode === "navigate") {
-    e.respondWith(
-      fetch(req)
-        .then((res) => { caches.open(CACHE).then((c) => c.put("/", res.clone())); return res; })
-        .catch(() => caches.match("/"))
-    );
+    const net = fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put("/", copy)); }
+      return res;
+    });
+    const cached = () => caches.match("/");
+    const slow = new Promise((ok) => setTimeout(ok, 2500)).then(cached).then((hit) => hit || net);
+    e.respondWith(Promise.race([net.catch(cached), slow]).then((r) => r || net).catch(cached));
     return;
   }
 
@@ -37,7 +41,9 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+        // Só guarda arquivo de verdade: nunca uma página HTML devolvida no lugar de um arquivo que sumiu
+        const type = res.headers.get("content-type") || "";
+        if (res.ok && !type.includes("text/html")) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;
       }))
     );
