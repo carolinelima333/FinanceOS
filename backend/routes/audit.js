@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { requireAuth } from "../middleware/auth.js";
+import { receivedDebts } from "../lib/access.js";
 
 const router   = Router();
 const supabase = createClient(
@@ -24,11 +25,11 @@ router.get("/", async (req, res) => {
   if (error) return res.status(500).json({ error: "Erro ao buscar auditoria" });
 
   // Ações de outras pessoas nas dívidas que eu criei ou que foram compartilhadas comigo
-  const [{ data: mine }, { data: received }] = await Promise.all([
+  const [{ data: mine }, received] = await Promise.all([
     supabase.from("debts").select("id").eq("user_id", me),
-    supabase.from("debt_shares").select("debt_id").eq("shared_with_id", me),
+    receivedDebts(me).catch(() => []),
   ]);
-  const debtIds = [...(mine ?? []).map(d => d.id), ...(received ?? []).map(r => r.debt_id)];
+  const debtIds = [...(mine ?? []).map(d => d.id), ...received.map(d => d.id)];
 
   let others = [];
   if (debtIds.length) {

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { requireAuth } from "../middleware/auth.js";
+import { getAccess, receivedDebts } from "../lib/access.js";
 
 const router   = Router();
 const supabase = createClient(
@@ -72,19 +73,6 @@ async function log(user, action, entity, entity_id, description, old_value, new_
   }]);
 }
 
-// Retorna { debt, isOwner } se o usuário é dono ou tem a dívida compartilhada; senão null
-async function getAccess(debtId, userId) {
-  const { data: debt } = await supabase
-    .from("debts").select("*").eq("id", debtId).maybeSingle();
-  if (!debt) return null;
-  if (debt.user_id === userId) return { debt, isOwner: true };
-
-  const { data: share } = await supabase
-    .from("debt_shares").select("id")
-    .eq("debt_id", debtId).eq("shared_with_id", userId).maybeSingle();
-  return share ? { debt, isOwner: false } : null;
-}
-
 router.use(requireAuth);
 
 router.get("/", async (req, res) => {
@@ -94,31 +82,33 @@ router.get("/", async (req, res) => {
     .from("debts").select("*").eq("user_id", me);
   if (error) return res.status(500).json({ error: "Erro ao buscar dívidas" });
 
-  const { data: received, error: recvErr } = await supabase
-    .from("debt_shares").select("debt_id, owner_email").eq("shared_with_id", me);
-  if (recvErr) return res.status(500).json({ error: "Erro ao buscar dívidas compartilhadas" });
-
-  let shared = [];
-  if (received.length) {
-    const { data, error: shErr } = await supabase
-      .from("debts").select("*").in("id", received.map(r => r.debt_id));
-    if (shErr) return res.status(500).json({ error: "Erro ao buscar dívidas compartilhadas" });
-    const ownerOf = Object.fromEntries(received.map(r => [r.debt_id, r.owner_email]));
-    shared = data.map(d => ({ ...d, is_owner: false, owner_email: ownerOf[d.id], shared_with: [] }));
+  let shared;
+  try {
+    shared = await receivedDebts(me);
+  } catch (e) {
+    console.error("Erro ao buscar dívidas compartilhadas:", e.message);
+    return res.status(500).json({ error: "Erro ao buscar dívidas compartilhadas" });
   }
 
-  // Para as dívidas próprias, lista com quem cada uma está compartilhada
+  // Para as dívidas próprias: com quem cada uma está compartilhada (direto ou pela pessoa)
   const sharedWith = {};
+  const add = (id, email) => {
+    const list = (sharedWith[id] ??= []);
+    if (!list.includes(email)) list.push(email);
+  };
   if (own.length) {
-    const { data: given } = await supabase
-      .from("debt_shares").select("debt_id, shared_with_email")
-      .in("debt_id", own.map(d => d.id));
-    for (const g of given ?? []) (sharedWith[g.debt_id] ??= []).push(g.shared_with_email);
+    const [{ data: given }, { data: people }] = await Promise.all([
+      supabase.from("debt_shares").select("debt_id, shared_with_email").in("debt_id", own.map(d => d.id)),
+      supabase.from("person_shares").select("person_name, shared_with_email").eq("owner_id", me),
+    ]);
+    for (const g of given ?? []) add(g.debt_id, g.shared_with_email);
+    for (const p of people ?? [])
+      for (const d of own) if (d.for_ === p.person_name) add(d.id, p.shared_with_email);
   }
 
   const all = [
     ...own.map(d => ({ ...d, is_owner: true, owner_email: req.user.email, shared_with: sharedWith[d.id] ?? [] })),
-    ...shared,
+    ...shared.map(d => ({ ...d, is_owner: false, shared_with: [] })),
   ].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
   res.json(all);
@@ -295,7 +285,13 @@ router.get("/:id/shares", async (req, res) => {
     .order("created_at", { ascending: true });
   if (error) return res.status(500).json({ error: "Erro ao buscar compartilhamentos" });
 
-  res.json({ is_owner: access.isOwner, me: req.user.id, shares: data });
+  const { data: people } = await supabase
+    .from("person_shares")
+    .select("shared_with_id, shared_with_email, owner_email, person_name")
+    .eq("owner_id", access.debt.user_id)
+    .eq("person_name", access.debt.for_);
+
+  res.json({ is_owner: access.isOwner, me: req.user.id, shares: data, person_shares: people ?? [] });
 });
 
 router.post("/:id/share", async (req, res) => {

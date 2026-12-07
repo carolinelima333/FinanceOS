@@ -219,6 +219,20 @@ Compartilhamento de uma dívida do dono (`owner_id`) com outro usuário cadastra
 
 Restrições: `UNIQUE (debt_id, shared_with_id)` e `owner_id <> shared_with_id`. A função `public.find_user_by_email(text)` (`SECURITY DEFINER`, executável apenas pela `service_role`) localiza o usuário em `auth.users` pelo e-mail.
 
+### Tabela: `person_shares`
+
+Compartilhamento de **todas as dívidas de uma pessoa** ("Para quem" / `for_`) do dono com outro usuário — vale para as dívidas atuais e para as criadas depois. Migração: `supabase/migration_person_shares.sql`.
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `id` | uuid | PK |
+| `owner_id` / `owner_email` | uuid / text | Dono das dívidas |
+| `person_name` | text | Valor de `debts.for_` compartilhado (ex: "Bia") |
+| `shared_with_id` / `shared_with_email` | uuid / text | Usuário que recebeu o acesso |
+| `created_at` | timestamptz | Data do compartilhamento |
+
+Restrições: `UNIQUE (owner_id, person_name, shared_with_id)` e `owner_id <> shared_with_id`. Índice `debts_user_for_idx` em `debts (user_id, for_)`. A função `public.search_users_by_email(text, uuid)` (`SECURITY DEFINER`, apenas `service_role`) devolve até 5 e-mails cadastrados que começam com o texto digitado, excluindo o próprio usuário — usada no autocomplete.
+
 **Permissões de quem recebe:** visualizar, editar, alterar status e registrar pagamentos. Excluir a dívida e adicionar/remover outras pessoas são exclusivos do dono; o convidado pode apenas sair do compartilhamento.
 
 ### Tabela: `debt_payments`
@@ -279,7 +293,13 @@ ON debts FOR ALL
 USING (auth.uid() = user_id);
 ```
 
-Exceção: a política `shared_users_read_debts` permite `SELECT` em `debts` para quem recebeu a dívida via `debt_shares`. Como o backend usa a `service_role` (que ignora RLS), o controle de acesso às dívidas compartilhadas é feito nas rotas (`getAccess` em `backend/routes/debts.js`).
+Exceção: as políticas `shared_users_read_debts` e `person_shared_users_read_debts` permitem `SELECT` em `debts` para quem recebeu a dívida via `debt_shares` ou a pessoa via `person_shares`. Como o backend usa a `service_role` (que ignora RLS), o controle de acesso às dívidas compartilhadas é feito no módulo `backend/lib/access.js`:
+
+| Função | Descrição |
+|---|---|
+| `getAccess(debtId, userId)` | Retorna `{ debt, isOwner }` se o usuário é dono, recebeu a dívida ou recebeu a pessoa (`for_`) dela; senão `null`. Usada por todas as rotas `/api/debts/:id` |
+| `receivedDebts(userId)` | Dívidas compartilhadas com o usuário (individuais + por pessoa), anotadas com `owner_email` e `shared_person` |
+| `receivedPersonShares(userId)` | Compartilhamentos por pessoa recebidos |
 
 ---
 
@@ -322,7 +342,7 @@ Autentica um usuário existente.
 ### Dívidas — `/api/debts`
 
 #### `GET /api/debts`
-Retorna as dívidas do usuário autenticado **e as compartilhadas com ele**, ordenadas por `created_at ASC`. Cada item inclui `is_owner`, `owner_email`, `shared_with` (e-mails com quem o dono compartilhou), `updated_by_email` e `updated_at`.
+Retorna as dívidas do usuário autenticado **e as compartilhadas com ele** (individualmente ou pela pessoa), ordenadas por `created_at ASC`. Cada item inclui `is_owner`, `owner_email`, `shared_with` (e-mails com quem o dono compartilhou, direto ou pela pessoa), `shared_person` (nas recebidas por pessoa), `updated_by_email` e `updated_at`.
 
 ```json
 // Response 200
@@ -414,7 +434,9 @@ Lista quem tem acesso à dívida (dono ou convidado podem consultar).
 
 ```json
 // Response 200
-{ "is_owner": true, "me": "uuid", "shares": [ { "shared_with_id": "uuid", "shared_with_email": "bia@email.com", "owner_email": "eu@email.com", "created_at": "..." } ] }
+{ "is_owner": true, "me": "uuid",
+  "shares": [ { "shared_with_id": "uuid", "shared_with_email": "bia@email.com", "owner_email": "eu@email.com", "created_at": "..." } ],
+  "person_shares": [ { "shared_with_id": "uuid", "shared_with_email": "bia@email.com", "owner_email": "eu@email.com", "person_name": "Bia" } ] }
 ```
 
 #### `POST /api/debts/:id/share`
@@ -432,6 +454,40 @@ Compartilha a dívida com outro usuário **cadastrado no sistema**, pelo e-mail.
 
 #### `DELETE /api/debts/:id/share/:userId`
 Remove um compartilhamento. O dono remove qualquer pessoa; o convidado só pode remover a si mesmo (sair). Gera `COMPARTILHAR` em `audit_log`.
+
+---
+
+### Compartilhamento — `/api/shares`
+
+#### `GET /api/shares/users?q=bia`
+Autocomplete de e-mails cadastrados: com 3+ caracteres, retorna até 5 e-mails que começam com `q` (exclui o próprio usuário). Menos de 3 caracteres → `[]`.
+
+```json
+// Response 200
+["bia@email.com", "bianca@email.com"]
+```
+
+#### `GET /api/shares/people?person=Bia`
+Lista com quem as dívidas da pessoa estão compartilhadas (somente o dono).
+
+```json
+// Response 200
+{ "me": "uuid", "shares": [ { "shared_with_id": "uuid", "shared_with_email": "bia@email.com", "created_at": "..." } ] }
+```
+
+#### `POST /api/shares/people`
+Compartilha todas as dívidas (atuais e futuras) de um "Para quem" com um usuário cadastrado. Exige que o dono tenha ao menos uma dívida com esse `for_`. Gera `COMPARTILHAR` (entity `pessoa`) em `audit_log`.
+
+```json
+// Request
+{ "person": "Bia", "email": "bia@email.com" }
+
+// Response 201
+{ "shared_with_id": "uuid", "shared_with_email": "bia@email.com", "debts": 4 }
+```
+
+#### `DELETE /api/shares/people?person=Bia&userId=<uuid>[&owner=<uuid>]`
+Remove o compartilhamento por pessoa. O dono remove qualquer convidado; o convidado pode sair informando `owner` (id do dono) e o próprio `userId`.
 
 ---
 
@@ -534,7 +590,8 @@ Gerenciamento completo das dívidas **em aberto**. Assim que uma dívida atinge 
 - Consulta do histórico de parcelas pagas (componente `PaymentHistory`, exibido quando a dívida já tem ao menos 1 parcela paga)
 - Exclusão com confirmação (botão oculto em dívidas recebidas por compartilhamento)
 - Badges coloridos por status
-- **Compartilhamento** (botão 👥, abre o `ShareModal`): o dono informa o e-mail de um usuário cadastrado; a dívida passa a aparecer também na lista dessa pessoa, que pode visualizar, editar e pagar. Dívidas compartilhadas exibem a tag "👥 Compartilhada", com quem foi compartilhada (ou por quem) e quem fez a última alteração
+- **Compartilhamento** (botão 👥, abre o `ShareModal`): o dono informa o e-mail de um usuário cadastrado (com sugestões de e-mails cadastrados enquanto digita); a dívida passa a aparecer também na lista dessa pessoa, que pode visualizar, editar e pagar.
+- **Compartilhar todas de uma pessoa**: botão "👥 Compartilhar todas de {pessoa}" ao lado dos filtros "Para quem" (quando uma pessoa está selecionada) e "👥 Compartilhar todas" no cabeçalho de cada grupo da visão **Por pessoa**. Compartilha todas as dívidas daquele titular, incluindo as criadas depois. Só aparece para o dono das dívidas. Dívidas compartilhadas exibem a tag "👥 Compartilhada", com quem foi compartilhada (ou por quem) e quem fez a última alteração
 
 **Status disponíveis:**
 
@@ -655,6 +712,7 @@ Log completo e filtrado de todas as ações do usuário.
 | `Toast` | Notificações de sucesso/erro/info temporárias |
 | `Sidebar` | Navegação lateral com menu e toggle de tema |
 | `PaymentHistory` | Lista expansível com data/horário, valor e quem pagou cada parcela de uma dívida (usa `GET /api/debts/:id/payments`) |
+| `EmailAutocomplete` | Campo de e-mail que sugere usuários cadastrados a partir de 3 caracteres (debounce de 250 ms, navegação por setas/Enter; usa `GET /api/shares/users`) |
 
 ### Modais
 
@@ -662,7 +720,7 @@ Log completo e filtrado de todas as ações do usuário.
 |---|---|
 | `AddDebtModal` | Formulário para criar ou editar dívida |
 | `PayModal` | Confirmação de pagamento de parcela |
-| `ShareModal` | Compartilhar dívida por e-mail, listar pessoas com acesso, remover acesso ou sair do compartilhamento |
+| `ShareModal` | Dois modos: dívida única (`debt`) ou todas as dívidas de uma pessoa (`person`). Compartilha por e-mail (com `EmailAutocomplete`), lista quem tem acesso — indicando se é "Somente esta dívida" ou "Todas as dívidas de X" — e permite remover acesso ou sair |
 | `SalaryModal` | Atualização de salário e reserva de emergência |
 | `PDFPreview` | Visualização e exportação do relatório PDF |
 
@@ -803,9 +861,12 @@ c:\Projetos\financeiro\
 │   ├── .env.example                  # Modelo das variáveis de ambiente necessárias
 │   ├── middleware/
 │   │   └── auth.js                   # Valida JWT em toda requisição protegida
+│   ├── lib/
+│   │   └── access.js                 # Regras de acesso a dívidas compartilhadas (getAccess, receivedDebts)
 │   └── routes/
 │       ├── auth.js                   # POST /login, POST /register
-│       ├── debts.js                  # GET/POST/PUT/DELETE /debts, POST /debts/:id/pay, GET /debts/:id/payments
+│       ├── debts.js                  # GET/POST/PUT/DELETE /debts, POST /debts/:id/pay, GET /debts/:id/payments + compartilhamento por dívida
+│       ├── shares.js                 # /shares/users (autocomplete) e /shares/people (compartilhar por pessoa)
 │       ├── settings.js               # GET/PUT /settings
 │       ├── audit.js                  # GET /audit
 │       └── email.js                  # POST /email/send-report — envio de relatório por e-mail (SMTP)
@@ -851,7 +912,8 @@ c:\Projetos\financeiro\
     ├── migration_audit.sql           # Tabelas audit_log e user_settings
     ├── migration_effective_date.sql  # Coluna effective_date em user_settings
     ├── migration_debt_payments.sql   # Tabela debt_payments + RLS (histórico de pagamentos)
-    └── migration_debt_shares.sql     # Compartilhamento de dívidas + autor das alterações
+    ├── migration_debt_shares.sql     # Compartilhamento de dívidas + autor das alterações
+    └── migration_person_shares.sql   # Compartilhamento por pessoa + busca de e-mails
 ```
 
 ---
@@ -883,6 +945,9 @@ supabase/migration_debt_payments.sql
 
 -- 5. Compartilhamento de dívidas e registro do autor de cada alteração
 supabase/migration_debt_shares.sql
+
+-- 6. Compartilhamento por pessoa ("Para quem") e autocomplete de e-mails
+supabase/migration_person_shares.sql
 ```
 
 ### 2. Configurar o Backend
@@ -1051,6 +1116,10 @@ CREATE INDEX debt_payments_user_id_idx ON debt_payments (user_id);
 ### `migration_debt_shares.sql` — Compartilhamento de Dívidas
 
 Cria a tabela `debt_shares` (com RLS e índices), a política `shared_users_read_debts` em `debts`, as colunas de autoria (`debts.updated_by_email`, `debts.updated_at`, `debt_payments.paid_by_email`, `audit_log.actor_email`), o índice `audit_log_entity_id_idx` e a função `find_user_by_email` (restrita à `service_role`).
+
+### `migration_person_shares.sql` — Compartilhamento por Pessoa
+
+Cria a tabela `person_shares` (RLS, índices), a política `person_shared_users_read_debts` em `debts`, o índice `debts_user_for_idx` e a função `search_users_by_email` (restrita à `service_role`) usada no autocomplete.
 
 ---
 

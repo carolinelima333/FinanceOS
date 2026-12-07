@@ -8,6 +8,7 @@ import debtRoutes     from "./routes/debts.js";
 import settingsRoutes from "./routes/settings.js";
 import auditRoutes    from "./routes/audit.js";
 import emailRoutes    from "./routes/email.js";
+import shareRoutes    from "./routes/shares.js";
 
 const app = express();
 
@@ -54,6 +55,7 @@ app.use("/api/debts",    debtRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/audit",    auditRoutes);
 app.use("/api/email",    emailRoutes);
+app.use("/api/shares",   shareRoutes);
 
 app.get("/api/health", (_, res) => res.json({ ok: true }));
 
