@@ -5,9 +5,9 @@ export function PayModal({ debt, t, onPay, onClose }) {
   const nextNum   = debt.paid + 1;
 
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
+    <div className="modal-overlay" style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"28px 32px", width:"100%", maxWidth:400 }}>
+      <div className="modal-card" style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"28px 32px", width:"100%", maxWidth:400 }}>
         <div style={{ textAlign:"center", marginBottom:20 }}>
           <div style={{ fontSize:44, marginBottom:10 }}>💰</div>
           <div style={{ fontSize:17, fontWeight:700, color:t.text, marginBottom:4 }}>Confirmar pagamento</div>

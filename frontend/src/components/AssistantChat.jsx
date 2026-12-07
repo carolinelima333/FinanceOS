@@ -290,7 +290,7 @@ export function AssistantChat({ debts = [], salary = 0, t, mobile = false }) {
         onClick={() => setOpen(o => !o)}
         title="Assistente Financeiro"
         style={{
-          position:"fixed", bottom:24, right:24, zIndex:1000,
+          position:"fixed", bottom: mobile ? "calc(76px + env(safe-area-inset-bottom))" : 24, right: mobile ? 16 : 24, zIndex:1000,
           width:52, height:52, borderRadius:"50%", border:"none", cursor:"pointer",
           background:"linear-gradient(135deg,#6366F1,#4F46E5)",
           boxShadow: open
@@ -307,8 +307,8 @@ export function AssistantChat({ debts = [], salary = 0, t, mobile = false }) {
       {/* Painel de chat */}
       {open && (
         <div style={{
-          position:"fixed", bottom:88, right:panelR, zIndex:999,
-          width:panelW, height: mobile ? "min(510px, calc(100vh - 110px))" : 510, borderRadius:18,
+          position:"fixed", bottom: mobile ? "calc(138px + env(safe-area-inset-bottom))" : 88, right:panelR, zIndex:999,
+          width:panelW, height: mobile ? "min(510px, calc(100dvh - 220px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))" : 510, borderRadius:18,
           background:t.card, border:`1px solid ${t.border}`,
           boxShadow:"0 20px 60px rgba(0,0,0,0.4)",
           display:"flex", flexDirection:"column", overflow:"hidden",

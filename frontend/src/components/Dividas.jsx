@@ -163,7 +163,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
         />
       )}
 
-      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6, flexWrap:"wrap", gap:10 }}>
+      <div className="page-head" style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6, flexWrap:"wrap", gap:10 }}>
         <div>
           <h2 style={{ fontSize:22, fontWeight:700, color:t.text, margin:0 }}>Gestão de Dívidas</h2>
           <p style={{ fontSize:13, color:t.muted, margin:"4px 0 0" }}>{filtered.length} dívidas · Total em aberto: {fmt(totalVisible)}</p>
@@ -253,7 +253,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
       </div>
 
       {forOptions.length > 2 && (
-        <div style={{ display:"flex", gap:8, alignItems:"center", marginBottom:18, flexWrap:"wrap" }}>
+        <div className="chips-scroll" style={{ display:"flex", gap:8, alignItems:"center", marginBottom:18, flexWrap:"wrap" }}>
           <span style={{ fontSize:11, color:t.muted, fontWeight:500, flexShrink:0 }}>Para quem:</span>
           {forOptions.map(f => {
             const active = f === "all"
@@ -455,7 +455,7 @@ function GroupedView({ filtered, t, setEditing, setPaying, setSharing, updateSta
             </div>
 
             {/* Grid de cards de dívida */}
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(300px, 1fr))", gap:12 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap:12 }}>
               {items.map(d => (
                 <PersonDebtCard key={d.id} d={d} t={t} accent={accent}
                   setEditing={setEditing} setPaying={setPaying} setSharing={setSharing}
@@ -530,7 +530,7 @@ function PersonDebtCard({ d, t, accent, setEditing, setPaying, setSharing, updat
       </div>
 
       {/* Ações */}
-      <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+      <div className="debt-actions" style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
         {canPay && (
           <button onClick={() => setPaying(d)} style={{ flex:1, padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", background:"linear-gradient(135deg,#10B981,#059669)", color:"white", fontSize:12, fontWeight:700, fontFamily:"inherit", whiteSpace:"nowrap", boxShadow:"0 2px 10px rgba(16,185,129,0.25)" }}>
             💰 Pagar

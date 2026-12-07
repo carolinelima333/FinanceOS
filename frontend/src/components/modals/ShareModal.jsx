@@ -100,9 +100,9 @@ export function ShareModal({ debt, person, personCount, t, onClose, onChanged, o
   };
 
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
+    <div className="modal-overlay" style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"28px 32px", width:"100%", maxWidth:460 }}>
+      <div className="modal-card" style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"28px 32px", width:"100%", maxWidth:460 }}>
         <div style={{ textAlign:"center", marginBottom:18 }}>
           <div style={{ fontSize:40, marginBottom:8 }}>👥</div>
           <div style={{ fontSize:17, fontWeight:700, color:t.text, marginBottom:4 }}>{title}</div>
@@ -116,7 +116,7 @@ export function ShareModal({ debt, person, personCount, t, onClose, onChanged, o
             <label style={{ fontSize:12, color:t.muted, fontWeight:500, display:"block", marginBottom:6 }}>
               E-mail de um usuário cadastrado no sistema
             </label>
-            <div style={{ display:"flex", gap:8, alignItems:"flex-start" }}>
+            <div className="share-row" style={{ display:"flex", gap:8, alignItems:"flex-start" }}>
               <EmailAutocomplete value={email} onChange={setEmail} t={t} disabled={busy}/>
               <button type="submit" disabled={busy || !email.trim()} style={{
                 padding:"10px 16px", borderRadius:10, border:"none", cursor: busy ? "default" : "pointer",

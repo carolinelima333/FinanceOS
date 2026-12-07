@@ -260,7 +260,7 @@ function GroupedView({ filtered, pageItems, t, reactivate, del }) {
             </div>
 
             {/* Grid de cards */}
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(300px, 1fr))", gap:12 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap:12 }}>
               {items.map(d => (
                 <PersonArchivedCard key={d.id} d={d} t={t} accent={accent} reactivate={reactivate} del={del} />
               ))}

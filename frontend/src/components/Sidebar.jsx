@@ -10,7 +10,9 @@ export function Sidebar({ screen, setScreen, t, collapsed, logout, userEmail = "
   return (
     <div style={{
       width: w,
-      height:"100vh",
+      height:"100dvh",
+      paddingTop: mobile ? "env(safe-area-inset-top)" : 0,
+      paddingBottom: mobile ? "env(safe-area-inset-bottom)" : 0,
       background: t.surface,
       borderRight:`1px solid ${t.border}`,
       display:"flex",

@@ -159,9 +159,9 @@ export function AddDebtModal({ t, onSave, onClose, editing }) {
   );
 
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
+    <div className="modal-overlay" style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"26px 30px", width:"100%", maxWidth:530, maxHeight:"92vh", overflowY:"auto" }}>
+      <div className="modal-card" style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"26px 30px", width:"100%", maxWidth:530, maxHeight:"92vh", overflowY:"auto" }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:18 }}>
           <div style={{ fontSize:17, fontWeight:700, color:t.text }}>{editing ? "✏️ Editar dívida" : "➕ Nova dívida"}</div>
           <button onClick={onClose} style={{ background:"transparent", border:"none", cursor:"pointer", color:t.muted, fontSize:24, lineHeight:1, fontFamily:"inherit" }}>×</button>

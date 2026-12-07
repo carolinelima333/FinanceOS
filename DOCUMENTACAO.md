@@ -700,6 +700,25 @@ Log completo e filtrado de todas as ações do usuário.
 
 ---
 
+### Celular e instalação (PWA)
+
+**Instalar no celular:** o FinanceOS é um PWA instalável.
+- `public/manifest.webmanifest` — nome, cores, `display: standalone` e ícones (`public/icons/`: 192, 512, maskable 512 e `apple-touch-icon` 180, gerados a partir do `favicon.svg`)
+- `public/sw.js` — service worker: páginas em *network-first* (sempre a versão mais nova, com cópia para abrir offline) e `/assets/*` e `/icons/*` em *cache-first*. **Nada de `/api/` é guardado em cache.** Para forçar a troca do cache, altere a constante `CACHE`
+- `src/lib/install.js` — registra o service worker (somente em produção), guarda o evento `beforeinstallprompt` e expõe o hook `useInstall()` com `mode`: `prompt` (Android/Chrome — abre o instalador nativo), `ios` (instruções do Safari), `manual` (outros celulares — instruções pelo menu) ou `null` (já instalado)
+- `InstallButton` (cabeçalho, 📲) e `InstallBanner` (topo do Dashboard no celular, some ao fechar — `localStorage.fos-install-dismissed`), em `components/InstallApp.jsx`
+- `index.html`: `<link rel="manifest">`, `mobile-web-app-capable`, metatags Apple e `viewport-fit=cover`
+
+**Layout no celular (< 768px):**
+- `BottomNav` — barra inferior fixa com Início, Dívidas, Planejar, Arquivo e "Mais" (abre o menu lateral)
+- Áreas seguras (`env(safe-area-inset-*)`) no cabeçalho, menu lateral, barra inferior, toast e botão do assistente — o conteúdo não fica sob o entalhe/barra do sistema no app instalado
+- Modais (`.modal-overlay` / `.modal-card`) viram folha presa embaixo, com a largura toda
+- Campos com fonte de 16px (evita o zoom automático do iPhone)
+- Ações das dívidas (`.debt-actions`) com botões de 40px de altura; "Pagar parcela" na largura toda
+- Filtros (`.filter-bar`) e "Para quem" (`.chips-scroll`) em uma linha com rolagem lateral; cabeçalho da tela (`.page-head`) empilhado
+- Cards de números (`.grid-stat`) em 2 colunas até 480px
+- Botão do assistente acima da barra inferior; modais ficam acima dele
+
 ### Componentes Compartilhados
 
 | Componente | Descrição |
@@ -881,7 +900,8 @@ c:\Projetos\financeiro\
 │       ├── App.jsx                   # Componente raiz — estado global, roteamento
 │       ├── constants.js              # Temas, cores, formatadores, itens de menu
 │       ├── lib/
-│       │   └── api.js                # Cliente HTTP — fetch wrapper com auth header
+│       │   ├── api.js                # Cliente HTTP — fetch wrapper com auth header
+│       │   └── install.js            # PWA: registro do service worker e hook useInstall()
 │       ├── components/
 │       │   ├── Dashboard.jsx         # Tela: visão geral financeira
 │       │   ├── Dividas.jsx           # Tela: gestão de dívidas

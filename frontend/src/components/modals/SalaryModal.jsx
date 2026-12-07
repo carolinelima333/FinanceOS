@@ -27,9 +27,9 @@ export function SalaryModal({ t, salary, cashBalance, effectiveDate, onSave, onC
   };
 
   return (
-    <div style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
+    <div className="modal-overlay" style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
       onClick={e => e.target === e.currentTarget && onClose()}>
-      <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:32, width:"100%", maxWidth:440, boxShadow:"0 24px 64px rgba(0,0,0,0.4)" }}>
+      <div className="modal-card" style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:32, width:"100%", maxWidth:440, boxShadow:"0 24px 64px rgba(0,0,0,0.4)" }}>
 
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
           <div>
