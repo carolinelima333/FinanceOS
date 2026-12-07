@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import {
-  AreaChart, Area, PieChart, Pie, Cell,
-  XAxis, YAxis, CartesianGrid, Tooltip, Legend,
+  AreaChart, Area,
+  XAxis, YAxis, CartesianGrid, Tooltip,
 } from "recharts";
-import { PIE_COLORS, fmt, fmtK } from "../constants.js";
+import { fmt, fmtK } from "../constants.js";
 import { StatCard }    from "./shared/StatCard.jsx";
 import { SectionTitle } from "./shared/SectionTitle.jsx";
 import { ChartCard, tooltipStyle } from "./shared/ChartCard.jsx";
+import { CategoryBreakdown } from "./shared/CategoryBreakdown.jsx";
 import { Icon } from "./ui/Icon.jsx";
 
 export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
@@ -33,13 +34,6 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
     const tRemaining = active.reduce((s,d) => s + Math.max(0, d.total - (i * d.monthly)), 0);
     return { month:m, total:Math.round(tRemaining/1000), freed:Math.round(freed) };
   }), [debts]);
-
-  const catMap = {};
-  active.filter(d => d.monthly > 0).forEach(d => { catMap[d.cat] = (catMap[d.cat]||0) + d.monthly; });
-  const pieData = Object.entries(catMap)
-    .sort((a,b) => b[1]-a[1])
-    .slice(0,6)
-    .map(([name,value]) => ({ name, value:Math.round(value) }));
 
   return (
     <div>
@@ -81,15 +75,7 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
           </AreaChart>
         </ChartCard>
 
-        <ChartCard title="Distribuição por categoria" icon="reports" t={t} empty={pieData.length === 0 ? "Cadastre dívidas com parcela para ver a distribuição." : null}>
-          <PieChart>
-            <Pie data={pieData} cx="40%" cy="50%" innerRadius={55} outerRadius={85} dataKey="value" paddingAngle={3}>
-              {pieData.map((_,i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]}/>)}
-            </Pie>
-            <Tooltip {...tooltipStyle(t)} formatter={v=>[fmt(v),"Parcela"]}/>
-            <Legend iconType="circle" iconSize={8} wrapperStyle={{fontSize:11,color:t.muted}}/>
-          </PieChart>
-        </ChartCard>
+        <CategoryBreakdown debts={active} t={t}/>
       </div>
 
       <div className="grid-2col" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18 }}>

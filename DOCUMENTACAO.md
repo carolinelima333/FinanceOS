@@ -758,6 +758,7 @@ Componentes reaproveitáveis — use-os em vez de estilos soltos em `<button>`/m
 | `Badge` | Tag colorida para status e categorias |
 | `SectionTitle` | Cabeçalho de seção com título e subtítulo |
 | `ChartCard` | Container responsivo para gráficos Recharts, com ícone no título e mensagem `empty` quando não há dados |
+| `CategoryBreakdown` | Card "Parcelas por categoria" do Dashboard: total mensal em destaque e barras horizontais ordenadas por categoria, com valor, % e nº de dívidas sempre visíveis; passar o mouse destaca a linha. Paleta categórica validada (daltonismo/contraste) com versão clara e escura, sem vermelho/verde de status; acima de 6 categorias as menores viram "Outras" |
 | `BrandLogo` | Logo do FinanceOS (variantes texto e ícone) |
 | `Toast` | Notificações de sucesso/erro/info temporárias |
 | `Sidebar` | Navegação lateral com menu e toggle de tema |
@@ -955,6 +956,7 @@ c:\Projetos\financeiro\
 │       │   │   ├── Badge.jsx
 │       │   │   ├── StatCard.jsx
 │       │   │   ├── SectionTitle.jsx
+│       │   │   ├── CategoryBreakdown.jsx
 │       │   │   ├── ChartCard.jsx
 │       │   │   ├── BrandLogo.jsx
 │       │   │   └── PaymentHistory.jsx
