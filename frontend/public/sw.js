@@ -1,6 +1,7 @@
 // Service worker do FinanceOS — permite instalar o app e abrir a casca offline.
 // Dados financeiros (/api) NUNCA são guardados em cache.
-const CACHE = "fos-v1";
+// __BUILD_ID__ é trocado pelo id do build (vite.config.js): cada deploy gera um SW novo e limpa o cache antigo
+const CACHE = "fos-__BUILD_ID__";
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

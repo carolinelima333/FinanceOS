@@ -29,7 +29,7 @@ export const isIOS = () =>
 export function registerServiceWorker() {
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js").catch(() => { /* sem SW o app continua funcionando */ });
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => { /* sem SW o app continua funcionando */ });
     });
   }
 }

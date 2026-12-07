@@ -1,8 +1,26 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
+
+// Id único de cada build: o app compara com /version.json para se atualizar sozinho (src/lib/update.js)
+const BUILD_ID = Date.now().toString(36);
+
+const buildVersion = () => ({
+  name: "fos-build-version",
+  apply: "build",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD_ID }) });
+  },
+  writeBundle(opts) {
+    const sw = resolve(opts.dir, "sw.js");
+    if (existsSync(sw)) writeFileSync(sw, readFileSync(sw, "utf8").replaceAll("__BUILD_ID__", BUILD_ID));
+  },
+});
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), buildVersion()],
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   build: {
     rollupOptions: {
       output: {
