@@ -191,6 +191,7 @@ export default function App() {
         ::-webkit-scrollbar { width:4px; height:4px }
         ::-webkit-scrollbar-track { background:transparent }
         ::-webkit-scrollbar-thumb { background:rgba(99,102,241,0.3); border-radius:99px }
+        .lbl-short { display:none; }
         @media (max-width: 768px) {
           .grid-2col  { grid-template-columns: 1fr !important; }
           .grid-stat  { grid-template-columns: repeat(2, 1fr) !important; }
@@ -222,8 +223,11 @@ export default function App() {
           .debt-actions > div > button[aria-label] { flex:0 0 44px; }
           /* Cabeçalho da tela empilhado e "Para quem" com rolagem lateral */
           .page-head { flex-direction:column; align-items:stretch !important; }
-          .page-head > div:last-child { justify-content:space-between; flex-wrap:wrap; gap:8px !important; }
-          .page-head > div:last-child > button:last-child { margin-left:auto; }
+          /* Alternador de visão + botão de adicionar sempre na mesma linha */
+          .page-head > div:last-child { justify-content:space-between; flex-wrap:nowrap !important; gap:8px !important; }
+          .page-head > div:last-child > button:last-child { flex:1 1 auto; justify-content:center; min-width:0; }
+          .lbl-full { display:none; }
+          .lbl-short { display:inline !important; }
           .chips-scroll { flex-wrap:nowrap !important; overflow-x:auto; scrollbar-width:none; margin-right:-16px; padding-right:16px; padding-bottom:2px; }
           .chips-scroll::-webkit-scrollbar { display:none; }
           .chips-scroll > * { flex-shrink:0; }

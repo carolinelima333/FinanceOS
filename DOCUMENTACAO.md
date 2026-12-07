@@ -722,7 +722,7 @@ Log completo e filtrado de todas as ações do usuário.
 - Modais (`.modal-overlay` / `.modal-card`) viram folha presa embaixo, com a largura toda
 - Campos com fonte de 16px (evita o zoom automático do iPhone) — regra global em `index.html`, vale também na tela de login; o viewport usa `maximum-scale=1` e o `body` não rola na horizontal
 - Ações da dívida: "Pagar parcela" na largura toda; abaixo, Editar | Compartilhar e Negociar | Quitar | 🗑 em grade alinhada
-- Botão "Adicionar dívida" em tamanho normal, na mesma linha de Lista / Por pessoa
+- Botão "Adicionar dívida" vira "+ Nova" no celular e ocupa o resto da linha ao lado de Lista / Por pessoa (classes `lbl-full` / `lbl-short`)
 - Auditoria: descrições e e-mails longos quebram de linha (`overflow-wrap:anywhere`) sem empurrar o selo para fora do card
 - Ações das dívidas (`.debt-actions`) com botões de 40px de altura; "Pagar parcela" na largura toda
 - Filtros (`.filter-bar`) e "Para quem" (`.chips-scroll`) em uma linha com rolagem lateral; cabeçalho da tela (`.page-head`) empilhado

@@ -209,7 +209,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
               Por pessoa
             </button>
           </div>
-          <Button t={t} variant="primary" icon="plus" onClick={() => setShowAdd(true)}>Adicionar dívida</Button>
+          <Button t={t} variant="primary" icon="plus" onClick={() => setShowAdd(true)} aria-label="Adicionar dívida"><span className="lbl-full">Adicionar dívida</span><span className="lbl-short">Nova</span></Button>
         </div>
       </div>
 
