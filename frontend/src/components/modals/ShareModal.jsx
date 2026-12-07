@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { api } from "../../lib/api.js";
 import { EmailAutocomplete } from "../shared/EmailAutocomplete.jsx";
+import { Modal } from "../ui/Modal.jsx";
+import { Button } from "../ui/Button.jsx";
+import { useConfirm } from "../ui/Confirm.jsx";
 
 /*
   Dois modos:
@@ -14,6 +17,7 @@ export function ShareModal({ debt, person, personCount, t, onClose, onChanged, o
   const [loading, setLoading] = useState(true);
   const [busy,    setBusy]    = useState(false);
   const [error,   setError]   = useState(null);
+  const confirm = useConfirm();
 
   const load = () => {
     const req = mode === "person"
@@ -49,10 +53,10 @@ export function ShareModal({ debt, person, personCount, t, onClose, onChanged, o
   const remove = async (s, kind) => {
     const self = s.shared_with_id === info?.me;
     const label = kind === "person" ? `as dívidas de ${s.person_name ?? person}` : `"${debt.creditor}"`;
-    const msg = self
-      ? `Deixar de acompanhar ${label}? Elas sumirão da sua lista.`
-      : `Remover o acesso de ${s.shared_with_email} a ${label}?`;
-    if (!confirm(msg)) return;
+    const ok = await confirm(self
+      ? { title:"Sair do compartilhamento?", message:`Você deixa de ver ${label}. Para voltar, o dono precisa compartilhar de novo.`, confirmLabel:"Sair", danger:true }
+      : { title:"Remover acesso?", message:`${s.shared_with_email} deixa de ver ${label}.`, confirmLabel:"Remover", danger:true });
+    if (!ok) return;
     setBusy(true); setError(null);
     try {
       if (kind === "person") {
@@ -100,15 +104,8 @@ export function ShareModal({ debt, person, personCount, t, onClose, onChanged, o
   };
 
   return (
-    <div className="modal-overlay" style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
-      onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-card" style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"28px 32px", width:"100%", maxWidth:460 }}>
-        <div style={{ textAlign:"center", marginBottom:18 }}>
-          <div style={{ fontSize:40, marginBottom:8 }}>👥</div>
-          <div style={{ fontSize:17, fontWeight:700, color:t.text, marginBottom:4 }}>{title}</div>
-          <div style={{ fontSize:13, color:t.muted }}>{sub}</div>
-        </div>
-
+    <Modal t={t} onClose={onClose} title={title} subtitle={sub} icon="users" maxWidth={460}
+      footer={<Button t={t} variant="secondary" onClick={onClose} full>Fechar</Button>}>
         {loading && <div style={{ fontSize:12, color:t.muted, textAlign:"center", marginBottom:14 }}>Carregando...</div>}
 
         {!loading && isOwner && (
@@ -118,11 +115,7 @@ export function ShareModal({ debt, person, personCount, t, onClose, onChanged, o
             </label>
             <div className="share-row" style={{ display:"flex", gap:8, alignItems:"flex-start" }}>
               <EmailAutocomplete value={email} onChange={setEmail} t={t} disabled={busy}/>
-              <button type="submit" disabled={busy || !email.trim()} style={{
-                padding:"10px 16px", borderRadius:10, border:"none", cursor: busy ? "default" : "pointer",
-                background:"linear-gradient(135deg,#6366F1,#4F46E5)", color:"white",
-                fontSize:13, fontWeight:700, fontFamily:"inherit", opacity: busy || !email.trim() ? 0.6 : 1,
-              }}>Compartilhar</button>
+              <Button t={t} type="submit" variant="primary" icon="users" loading={busy} disabled={!email.trim()}>Compartilhar</Button>
             </div>
             <div style={{ fontSize:11, color:t.muted, marginTop:6 }}>
               A pessoa poderá ver, editar e registrar pagamentos. Só você pode excluir dívidas.
@@ -140,7 +133,7 @@ export function ShareModal({ debt, person, personCount, t, onClose, onChanged, o
         {error && <div style={{ fontSize:12, color:"#EF4444", marginBottom:12 }}>{error}</div>}
 
         {!loading && info && (
-          <div style={{ marginBottom:18 }}>
+          <div>
             <div style={{ fontSize:11, color:t.muted, fontWeight:600, textTransform:"uppercase", letterSpacing:"0.4px", marginBottom:8 }}>
               Pessoas com acesso
             </div>
@@ -159,10 +152,6 @@ export function ShareModal({ debt, person, personCount, t, onClose, onChanged, o
           </div>
         )}
 
-        <button onClick={onClose} style={{ width:"100%", padding:"11px", borderRadius:10, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:13, fontWeight:600, background:"transparent", color:t.muted, fontFamily:"inherit" }}>
-          Fechar
-        </button>
-      </div>
-    </div>
+    </Modal>
   );
 }

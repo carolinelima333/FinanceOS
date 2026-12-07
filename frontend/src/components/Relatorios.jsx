@@ -8,6 +8,10 @@ import { ChartCard, tooltipStyle } from "./shared/ChartCard.jsx";
 import { PDFPreview }   from "./PDFPreview.jsx";
 import { api }          from "../lib/api.js";
 import { getEmail }     from "../lib/session.js";
+import { StatCard }     from "./shared/StatCard.jsx";
+import { Modal }        from "./ui/Modal.jsx";
+import { Button }       from "./ui/Button.jsx";
+import { Icon }         from "./ui/Icon.jsx";
 
 
 export function Relatorios({ debts, t, showToast, salary = 0 }) {
@@ -15,6 +19,7 @@ export function Relatorios({ debts, t, showToast, salary = 0 }) {
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [emailTo,       setEmailTo]       = useState(() => getEmail());
   const [sendingEmail,  setSendingEmail]  = useState(false);
+  const [exporting,     setExporting]     = useState(false);
 
   const active = debts.filter(d => d.status !== "paid");
   const paid   = debts.filter(d => d.status === "paid");
@@ -48,6 +53,8 @@ export function Relatorios({ debts, t, showToast, salary = 0 }) {
   const catData = Object.entries(catMap).sort((a,b) => b[1]-a[1]).map(([name,value]) => ({ name, value:Math.round(value) }));
 
   const exportExcel = async () => {
+    if (exporting) return;
+    setExporting(true);
     try {
       const stLabel = { active:"Ativa", urgent:"Urgente", overdue:"Atrasada", negotiating:"Negociando", paused:"Pausada", paid:"Quitada" };
       const B  = (v) => ({ value: String(v ?? ""), fontWeight: "bold" });
@@ -106,10 +113,12 @@ export function Relatorios({ debts, t, showToast, salary = 0 }) {
         },
       ]).toFile(downloadName);
 
-      showToast("✓ Excel exportado com sucesso!");
+      showToast("Excel exportado com sucesso!");
     } catch (e) {
       console.error("Erro exportExcel:", e);
       showToast("Erro ao exportar: " + (e.message || "erro desconhecido"), "error");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -168,7 +177,7 @@ export function Relatorios({ debts, t, showToast, salary = 0 }) {
       };
 
       await api.sendEmailReport(emailTo.trim(), base64, fileName, summary);
-      showToast("✓ E-mail enviado com sucesso!");
+      showToast("E-mail enviado com sucesso!");
       setShowEmailModal(false);
     } catch (e) {
       showToast("Erro ao enviar e-mail: " + (e.message || "erro desconhecido"), "error");
@@ -182,63 +191,40 @@ export function Relatorios({ debts, t, showToast, salary = 0 }) {
       {showPDF && <PDFPreview debts={debts} salary={salary} onClose={() => setShowPDF(false)}/>}
 
       {showEmailModal && (
-        <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:1000 }}>
-          <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:16, padding:"32px 36px", width:420, maxWidth:"90vw" }}>
-            <div style={{ fontSize:17, fontWeight:700, color:t.text, marginBottom:6 }}>📨 Enviar relatório por e-mail</div>
-            <div style={{ fontSize:13, color:t.muted, marginBottom:22 }}>O relatório Excel será enviado como anexo.</div>
-            <label style={{ fontSize:12, fontWeight:600, color:t.muted, display:"block", marginBottom:6 }}>Destinatário</label>
-            <input
-              type="email"
-              value={emailTo}
-              onChange={e => setEmailTo(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && sendEmail()}
-              placeholder="exemplo@email.com"
-              style={{ width:"100%", boxSizing:"border-box", padding:"10px 14px", borderRadius:8, border:`1.5px solid ${t.border}`, background:t.bg, color:t.text, fontSize:14, fontFamily:"inherit", outline:"none" }}
-              autoFocus
-            />
-            <div style={{ display:"flex", gap:10, marginTop:22, justifyContent:"flex-end" }}>
-              <button onClick={() => setShowEmailModal(false)} disabled={sendingEmail} style={{ padding:"10px 20px", borderRadius:8, border:`1px solid ${t.border}`, background:"transparent", color:t.muted, fontSize:13, fontWeight:600, cursor:"pointer", fontFamily:"inherit" }}>
-                Cancelar
-              </button>
-              <button onClick={sendEmail} disabled={sendingEmail || !emailTo.trim()} style={{ padding:"10px 22px", borderRadius:8, border:"none", background:"#6366F1", color:"#fff", fontSize:13, fontWeight:700, cursor: sendingEmail || !emailTo.trim() ? "not-allowed" : "pointer", opacity: sendingEmail || !emailTo.trim() ? 0.6 : 1, fontFamily:"inherit" }}>
-                {sendingEmail ? "Enviando…" : "Enviar"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Modal t={t} onClose={sendingEmail ? undefined : () => setShowEmailModal(false)} title="Enviar relatório por e-mail"
+          subtitle="O relatório em Excel vai como anexo." icon="mail" maxWidth={420}
+          footer={<>
+            <Button t={t} variant="secondary" onClick={() => setShowEmailModal(false)} disabled={sendingEmail}>Cancelar</Button>
+            <Button t={t} variant="primary" icon="mail" onClick={sendEmail} loading={sendingEmail} disabled={!emailTo.trim()}>
+              {sendingEmail ? "Enviando..." : "Enviar"}
+            </Button>
+          </>}>
+          <label htmlFor="report-email" style={{ fontSize:12, fontWeight:600, color:t.muted, display:"block", marginBottom:6 }}>Destinatário</label>
+          <input id="report-email" type="email" value={emailTo}
+            onChange={e => setEmailTo(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && sendEmail()}
+            placeholder="exemplo@email.com"
+            style={{ width:"100%", boxSizing:"border-box", padding:"10px 14px", borderRadius:10, border:`1px solid ${t.border}`, background:t.surface, color:t.text, fontSize:14, fontFamily:"inherit", outline:"none" }}/>
+        </Modal>
       )}
 
       <SectionTitle title="Relatórios" sub="Análise completa e exportação dos dados" t={t}/>
 
       <div style={{ display:"flex", gap:10, marginBottom:22, flexWrap:"wrap" }}>
-        <button onClick={() => setShowPDF(true)} style={{ display:"flex", alignItems:"center", gap:8, padding:"11px 22px", borderRadius:10, border:"1.5px solid #EF4444", background:"rgba(239,68,68,0.08)", color:"#EF4444", fontSize:13, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>
-          📄 Exportar PDF
-        </button>
-        <button onClick={exportExcel} style={{ display:"flex", alignItems:"center", gap:8, padding:"11px 22px", borderRadius:10, border:"1.5px solid #10B981", background:"rgba(16,185,129,0.08)", color:"#10B981", fontSize:13, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>
-          📊 Exportar Excel
-        </button>
-        <button onClick={() => setShowEmailModal(true)} style={{ display:"flex", alignItems:"center", gap:8, padding:"11px 22px", borderRadius:10, border:"1.5px solid #6366F1", background:"rgba(99,102,241,0.08)", color:"#6366F1", fontSize:13, fontWeight:700, cursor:"pointer", fontFamily:"inherit" }}>
-          📨 Enviar e-mail
-        </button>
+        <Button t={t} variant="softDanger"  icon="fileText" onClick={() => setShowPDF(true)}>Exportar PDF</Button>
+        <Button t={t} variant="softSuccess" icon="sheet"    onClick={exportExcel} loading={exporting}>{exporting ? "Gerando Excel..." : "Exportar Excel"}</Button>
+        <Button t={t} variant="secondary"   icon="mail"     onClick={() => setShowEmailModal(true)}>Enviar por e-mail</Button>
       </div>
 
       <div className="grid-stat" style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:14, marginBottom:20 }}>
-        {[
-          { l:"Total em dívidas",     v:totalD > 0 ? fmt(totalD) : "—",                sub:active.length+" credores ativos", c:"#EF4444" },
-          { l:"Comprometimento",      v:pct !== null ? pct+"%" : "—",              sub: pct !== null ? "da renda mensal" : "configure em Planejamento", c:"#F59E0B" },
-          { l:"Já quitadas",          v:paid.length+"x",                           sub:"dívidas eliminadas",             c:"#10B981" },
-          { l:"Previsão de quitação", v:payoffYear ? `~${payoffYear}` : "—",       sub:"com estratégia atual",           c:"#6366F1" },
-        ].map(c => (
-          <div key={c.l} style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:14, padding:"18px 20px" }}>
-            <div style={{ fontSize:22, fontWeight:800, color:c.c, marginBottom:4 }}>{c.v}</div>
-            <div style={{ fontSize:12, fontWeight:600, color:t.text, marginBottom:2 }}>{c.l}</div>
-            <div style={{ fontSize:11, color:t.muted }}>{c.sub}</div>
-          </div>
-        ))}
+        <StatCard icon="trendDown"   label="Total em dívidas"     value={totalD > 0 ? fmt(totalD) : "—"}        sub={`${active.length} credores ativos`} color="#EF4444" t={t}/>
+        <StatCard icon="gauge"       label="Comprometimento"      value={pct !== null ? pct+"%" : "—"}         sub={pct !== null ? "da renda mensal" : "configure o salário no topo"} color="#F59E0B" t={t}/>
+        <StatCard icon="checkCircle" label="Já quitadas"          value={`${paid.length}`}                      sub="dívidas eliminadas"   color="#10B981" t={t}/>
+        <StatCard icon="calendar"    label="Previsão de quitação" value={payoffYear ? `~${payoffYear}` : "—"}   sub="no ritmo atual"       color="#6366F1" t={t}/>
       </div>
 
       <div className="grid-2col" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18, marginBottom:20 }}>
-        <ChartCard title={`Histórico de pagamentos ${now.getFullYear()}`} t={t}>
+        <ChartCard title="Pagamentos dos últimos 6 meses" icon="reports" t={t} empty={histData.every(h => h.pago === 0) ? "Nenhum pagamento registrado nos últimos 6 meses." : null}>
           <BarChart data={histData}>
             <CartesianGrid strokeDasharray="3 3" stroke={t.border}/>
             <XAxis dataKey="m" tick={{fill:t.muted,fontSize:11}} axisLine={false} tickLine={false}/>
@@ -248,7 +234,7 @@ export function Relatorios({ debts, t, showToast, salary = 0 }) {
           </BarChart>
         </ChartCard>
 
-        <ChartCard title="Distribuição de parcelas" t={t}>
+        <ChartCard title="Parcelas por categoria" icon="debts" t={t} empty={catData.length === 0 ? "Sem parcelas em aberto." : null}>
           <BarChart data={catData} layout="vertical">
             <CartesianGrid strokeDasharray="3 3" stroke={t.border}/>
             <XAxis type="number" tick={{fill:t.muted,fontSize:10}} axisLine={false} tickLine={false}/>
@@ -259,8 +245,10 @@ export function Relatorios({ debts, t, showToast, salary = 0 }) {
         </ChartCard>
       </div>
 
-      <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:16, padding:24 }}>
-        <div style={{ fontSize:14, fontWeight:600, color:t.text, marginBottom:16 }}>Extrato completo — {mesAno}</div>
+      <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:16, padding:"20px 22px" }}>
+        <div style={{ display:"flex", alignItems:"center", gap:8, fontSize:14, fontWeight:600, color:t.text, marginBottom:16 }}>
+          <span style={{ color:t.primary }}><Icon name="list" size={17}/></span>Extrato completo — {mesAno}
+        </div>
         <div style={{ overflowX:"auto" }}>
           <div className="extrato-table">
             <div style={{ display:"grid", gridTemplateColumns:"2fr 0.8fr 1fr 1fr 1fr", padding:"8px 0", borderBottom:`1px solid ${t.border}` }}>

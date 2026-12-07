@@ -1,19 +1,28 @@
+import { useState } from "react";
 import { fmt } from "../../constants.js";
+import { Modal } from "../ui/Modal.jsx";
+import { Button } from "../ui/Button.jsx";
 
 export function PayModal({ debt, t, onPay, onClose }) {
   const instTotal = debt.ti || (debt.paid + debt.rem);
   const nextNum   = debt.paid + 1;
+  const [busy, setBusy] = useState(false);
+  // trava o botão enquanto registra: evita pagar a mesma parcela duas vezes
+  const pay = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await onPay(); } finally { setBusy(false); }
+  };
 
   return (
-    <div className="modal-overlay" style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
-      onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-card" style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"28px 32px", width:"100%", maxWidth:400 }}>
-        <div style={{ textAlign:"center", marginBottom:20 }}>
-          <div style={{ fontSize:44, marginBottom:10 }}>💰</div>
-          <div style={{ fontSize:17, fontWeight:700, color:t.text, marginBottom:4 }}>Confirmar pagamento</div>
-          <div style={{ fontSize:13, color:t.muted }}>Registrar {nextNum}ª de {instTotal} parcelas</div>
-        </div>
-
+    <Modal t={t} onClose={busy ? undefined : onClose} title="Confirmar pagamento" icon="money"
+      subtitle={`Registrar ${nextNum}ª de ${instTotal} parcelas`} maxWidth={400}
+      footer={<>
+        <Button t={t} variant="secondary" onClick={onClose} disabled={busy}>Cancelar</Button>
+        <Button t={t} variant="success" icon="check" onClick={pay} loading={busy} style={{ flex:1 }}>
+          {busy ? "Registrando..." : "Confirmar pagamento"}
+        </Button>
+      </>}>
         <div style={{ background:t.surface, border:`1px solid ${t.border}`, borderRadius:13, padding:"16px 18px", marginBottom:16 }}>
           <div style={{ fontSize:14, fontWeight:700, color:t.text, marginBottom:12 }}>{debt.creditor}</div>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:12 }}>
@@ -49,13 +58,6 @@ export function PayModal({ debt, t, onPay, onClose }) {
           </div>
         )}
 
-        <div style={{ display:"flex", gap:10 }}>
-          <button onClick={onClose} style={{ flex:1, padding:"11px", borderRadius:10, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:13, fontWeight:600, background:"transparent", color:t.muted, fontFamily:"inherit" }}>Cancelar</button>
-          <button onClick={onPay} style={{ flex:2, padding:"11px", borderRadius:10, border:"none", cursor:"pointer", fontSize:13, fontWeight:700, background:"linear-gradient(135deg,#10B981,#059669)", color:"white", fontFamily:"inherit" }}>
-            ✓ Confirmar pagamento
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

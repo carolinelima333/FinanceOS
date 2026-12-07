@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { useInstall } from "../lib/install.js";
+import { Modal } from "./ui/Modal.jsx";
+import { Button } from "./ui/Button.jsx";
+import { Icon } from "./ui/Icon.jsx";
 
 // Botão "Instalar app" — abre o instalador nativo ou as instruções do aparelho
 export function InstallButton({ t, compact = false, onDone }) {
@@ -20,7 +23,7 @@ export function InstallButton({ t, compact = false, onDone }) {
         fontSize: compact ? 13 : 12, fontWeight:700, fontFamily:"inherit", whiteSpace:"nowrap",
         display:"flex", alignItems:"center", gap:5,
       }}>
-        📲{!compact && <span>Instalar app</span>}
+        <Icon name="download" size={15}/>{!compact && <span>Instalar app</span>}
       </button>
       {help && <InstallHelp mode={mode} t={t} onClose={() => setHelp(false)}/>}
     </>
@@ -48,7 +51,7 @@ export function InstallBanner({ t }) {
         <div style={{ fontSize:12, color:t.muted }}>Abra direto da tela inicial, em tela cheia.</div>
       </div>
       <InstallButton t={t} compact={false} onDone={dismiss}/>
-      <button onClick={dismiss} aria-label="Fechar" style={{ background:"transparent", border:"none", color:t.muted, fontSize:18, cursor:"pointer", padding:4 }}>✕</button>
+      <button onClick={dismiss} aria-label="Fechar aviso" className="fos-btn" style={{ background:"transparent", border:"none", color:t.muted, cursor:"pointer", padding:4, display:"flex" }}><Icon name="x" size={18}/></button>
     </div>
   );
 }
@@ -69,20 +72,11 @@ function InstallHelp({ mode, t, onClose }) {
       ];
 
   return (
-    <div className="modal-overlay" style={{ position:"fixed", inset:0, zIndex:1100, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
-      onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-card" style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"28px 28px", width:"100%", maxWidth:400 }}>
-        <div style={{ textAlign:"center", marginBottom:18 }}>
-          <img src="/icons/icon-192.png" alt="" width="56" height="56" style={{ borderRadius:14, marginBottom:10 }}/>
-          <div style={{ fontSize:17, fontWeight:700, color:t.text }}>Instalar no celular</div>
-        </div>
-        <ol style={{ margin:"0 0 20px", paddingLeft:22, display:"flex", flexDirection:"column", gap:10 }}>
+    <Modal t={t} onClose={onClose} title="Instalar no celular" subtitle="Leva menos de um minuto" icon="download" maxWidth={400}
+      footer={<Button t={t} variant="primary" onClick={onClose} full>Entendi</Button>}>
+        <ol style={{ margin:0, paddingLeft:22, display:"flex", flexDirection:"column", gap:10 }}>
           {steps.map((s, i) => <li key={i} style={{ fontSize:14, color:t.text, lineHeight:1.45 }}>{s}</li>)}
         </ol>
-        <button onClick={onClose} style={{ width:"100%", padding:"12px", borderRadius:10, border:"none", cursor:"pointer", fontSize:14, fontWeight:700, background:"#6366F1", color:"white", fontFamily:"inherit" }}>
-          Entendi
-        </button>
-      </div>
-    </div>
+    </Modal>
   );
 }

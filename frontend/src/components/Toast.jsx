@@ -10,6 +10,9 @@ export function Toast({ toast }) {
       boxShadow:`0 8px 30px ${c}40`,
       animation:"fadeIn 0.2s ease",
       maxWidth:320, marginLeft:"auto",
-    }}>{toast.msg}</div>
+      display:"flex", alignItems:"center", gap:10,
+    }} role={toast.type === "error" ? "alert" : "status"}>
+      <span style={{ flex:1 }}>{toast.msg}</span>
+    </div>
   );
 }

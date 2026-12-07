@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { fmt } from "../../constants.js";
+import { Modal } from "../ui/Modal.jsx";
+import { Button } from "../ui/Button.jsx";
 
 const DEFAULT_CATS = ["Moradia","Empréstimo","Vestuário","Família","Transporte","Comunicação","Saúde","Acessórios","Presentes","Outros"];
 const DEFAULT_FORS = ["Minha","Bia","Joel","Ana K"];
@@ -113,9 +115,11 @@ export function AddDebtModal({ t, onSave, onClose, editing }) {
   const totalRem = Number(form.monthly) * rem;
   const valid    = form.creditor.trim() && Number(form.monthly) > 0 && Number(form.ti) > 0;
 
-  const save = () => {
-    if (!valid) return;
-    onSave({
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    try { await onSave({
       creditor: form.creditor.trim(),
       cat:      form.category,
       for_:     form.for_,
@@ -128,7 +132,7 @@ export function AddDebtModal({ t, onSave, onClose, editing }) {
       status:   form.status,
       priority: form.priority,
       note:     form.note,
-    });
+    }); } finally { setBusy(false); }
   };
 
   const inpStyle = {
@@ -159,13 +163,15 @@ export function AddDebtModal({ t, onSave, onClose, editing }) {
   );
 
   return (
-    <div className="modal-overlay" style={{ position:"fixed", inset:0, zIndex:1000, background:"rgba(0,0,0,0.65)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20 }}
-      onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal-card" style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:20, padding:"26px 30px", width:"100%", maxWidth:530, maxHeight:"92vh", overflowY:"auto" }}>
-        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:18 }}>
-          <div style={{ fontSize:17, fontWeight:700, color:t.text }}>{editing ? "✏️ Editar dívida" : "➕ Nova dívida"}</div>
-          <button onClick={onClose} style={{ background:"transparent", border:"none", cursor:"pointer", color:t.muted, fontSize:24, lineHeight:1, fontFamily:"inherit" }}>×</button>
-        </div>
+    <Modal t={t} onClose={busy ? undefined : onClose} maxWidth={540}
+      title={editing ? "Editar dívida" : "Nova dívida"} icon={editing ? "edit" : "plus"}
+      subtitle={editing ? editing.creditor : "Preencha os dados das parcelas"}
+      footer={<>
+        <Button t={t} variant="secondary" onClick={onClose} disabled={busy}>Cancelar</Button>
+        <Button t={t} variant="primary" icon={editing ? "check" : "plus"} onClick={save} disabled={!valid} loading={busy}>
+          {busy ? "Salvando..." : editing ? "Salvar alterações" : "Adicionar dívida"}
+        </Button>
+      </>}>
 
         {valid && (
           <div style={{ background:t.surface, border:`1px solid ${t.border}`, borderRadius:12, padding:"13px 16px", marginBottom:16 }}>
@@ -212,28 +218,21 @@ export function AddDebtModal({ t, onSave, onClose, editing }) {
             t={t}
           />
 
-          {fld("💰 Valor da parcela (R$)","monthly","number","0,00","Valor de cada parcela",true)}
-          {fld("📅 Total de parcelas","ti","number","12","Quantas parcelas no total",true)}
-          {fld("✅ Já pagas","paid","number","0","Parcelas já quitadas")}
-          {fld("📆 Dia de vencimento","due","number","10","Dia do mês (1-31)")}
+          {fld("Valor da parcela (R$)","monthly","number","0,00","Valor de cada parcela",true)}
+          {fld("Total de parcelas","ti","number","12","Quantas parcelas no total",true)}
+          {fld("Já pagas","paid","number","0","Parcelas já quitadas")}
+          {fld("Dia de vencimento","due","number","10","Dia do mês (1-31)")}
           {sl("Status","status",[{v:"active",l:"Ativa"},{v:"negotiating",l:"Negociando"},{v:"paused",l:"Pausada"},{v:"overdue",l:"Atrasada"}])}
           {sl("Prioridade","priority",["Alta","Média","Baixa"])}
         </div>
 
-        <div style={{ marginBottom:16 }}>
+        <div>
           <div style={{ fontSize:12, color:t.muted, marginBottom:5, fontWeight:500 }}>Observação</div>
           <textarea value={form.note} onChange={e => set("note", e.target.value)}
             placeholder="Taxa de juros, motivo, observação..."
             style={{ width:"100%", padding:"10px 12px", borderRadius:9, border:`1px solid ${t.border}`, background:t.surface, color:t.text, fontSize:13, outline:"none", resize:"vertical", minHeight:52, fontFamily:"inherit", boxSizing:"border-box" }}/>
         </div>
 
-        <div style={{ display:"flex", gap:10, justifyContent:"flex-end" }}>
-          <button onClick={onClose} style={{ padding:"10px 20px", borderRadius:9, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:13, fontWeight:600, background:"transparent", color:t.muted, fontFamily:"inherit" }}>Cancelar</button>
-          <button onClick={save} disabled={!valid} style={{ padding:"10px 22px", borderRadius:9, border:"none", cursor:valid?"pointer":"not-allowed", fontSize:13, fontWeight:700, background:valid?"#6366F1":"#333", color:"white", opacity:valid?1:0.5, fontFamily:"inherit" }}>
-            {editing ? "✓ Salvar" : "➕ Adicionar"}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

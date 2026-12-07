@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { TH, MENU, fmt } from "./constants.js";
 import { api } from "./lib/api.js";
 import { getToken, getEmail, saveSession, clearSession } from "./lib/session.js";
@@ -6,17 +6,22 @@ import { AuthScreen }   from "./components/AuthScreen.jsx";
 import { Sidebar }      from "./components/Sidebar.jsx";
 import { BrandLogo }    from "./components/shared/BrandLogo.jsx";
 import { Toast }        from "./components/Toast.jsx";
-import { Dashboard }    from "./components/Dashboard.jsx";
-import { Dividas }      from "./components/Dividas.jsx";
-import { Planejamento } from "./components/Planejamento.jsx";
-import { Inteligencia } from "./components/Inteligencia.jsx";
-import { Relatorios }   from "./components/Relatorios.jsx";
-import { Arquivo }      from "./components/Arquivo.jsx";
-import { Auditoria }    from "./components/Auditoria.jsx";
+// Telas carregadas sob demanda: só baixa o código da tela quando ela é aberta
+const named = (load, name) => lazy(() => load().then(m => ({ default: m[name] })));
+const Dashboard    = named(() => import("./components/Dashboard.jsx"),    "Dashboard");
+const Dividas      = named(() => import("./components/Dividas.jsx"),      "Dividas");
+const Planejamento = named(() => import("./components/Planejamento.jsx"), "Planejamento");
+const Inteligencia = named(() => import("./components/Inteligencia.jsx"), "Inteligencia");
+const Relatorios   = named(() => import("./components/Relatorios.jsx"),   "Relatorios");
+const Arquivo      = named(() => import("./components/Arquivo.jsx"),      "Arquivo");
+const Auditoria    = named(() => import("./components/Auditoria.jsx"),    "Auditoria");
+const AssistantChat = named(() => import("./components/AssistantChat.jsx"), "AssistantChat");
 import { SalaryModal }    from "./components/modals/SalaryModal.jsx";
-import { AssistantChat } from "./components/AssistantChat.jsx";
 import { BottomNav }    from "./components/BottomNav.jsx";
 import { InstallButton, InstallBanner } from "./components/InstallApp.jsx";
+import { Icon }           from "./components/ui/Icon.jsx";
+import { Button, IconButton } from "./components/ui/Button.jsx";
+import { ConfirmProvider } from "./components/ui/Confirm.jsx";
 
 export default function App() {
   const [authed,      setAuthed]      = useState(false);
@@ -33,6 +38,7 @@ export default function App() {
   const [effectiveDate, setEffectiveDate] = useState(null);
   const [showSalary,    setShowSalary]    = useState(false);
   const [userEmail,     setUserEmail]     = useState("");
+  const [loadError,     setLoadError]     = useState(null);
 
   useEffect(() => {
     const h = () => setMobile(window.innerWidth < 768);
@@ -44,8 +50,9 @@ export default function App() {
   const sideW = mobile ? 0 : (collapsed ? 64 : 232);
 
   const showToast = useCallback((msg, type = "success") => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3000);
+    const id = Date.now();
+    setToast({ msg, type, id });
+    setTimeout(() => setToast(cur => (cur?.id === id ? null : cur)), type === "error" ? 6000 : 3200);
   }, []);
 
   const loadSettings = useCallback((s) => {
@@ -63,25 +70,26 @@ export default function App() {
     if (email) setUserEmail(email);
     if (!token) { setLoaded(true); return; }
 
-    Promise.all([api.getDebts(), api.getSettings()])
+    loadData().finally(() => setLoaded(true));
+  }, []);
+
+  // Busca dívidas e configurações. Sessão expirada é tratada no api.js (401);
+  // outros erros (servidor fora, sem internet) mostram a tela de "Tentar novamente".
+  const loadData = useCallback(() => {
+    setLoadError(null);
+    return Promise.all([api.getDebts(), api.getSettings()])
       .then(([debtsData, settings]) => {
         setDebts(debtsData);
         loadSettings(settings);
         setAuthed(true);
       })
-      .catch(() => clearSession())
-      .finally(() => setLoaded(true));
-  }, []);
+      .catch(e => setLoadError(e.message || "Não foi possível carregar seus dados."));
+  }, [loadSettings]);
 
   const handleLogin = useCallback((email) => {
     setAuthed(true);
     if (email) { setUserEmail(email); saveSession(null, email); }
-    Promise.all([api.getDebts(), api.getSettings()])
-      .then(([debtsData, settings]) => {
-        setDebts(debtsData);
-        loadSettings(settings);
-      })
-      .catch(() => showToast("Erro ao carregar dados", "error"));
+    loadData();
   }, [showToast]);
 
   const handleLogout = useCallback(() => {
@@ -122,8 +130,25 @@ export default function App() {
   };
 
   if (!loaded) return (
-    <div style={{ minHeight:"100vh", background:"#060C18", display:"flex", alignItems:"center", justifyContent:"center" }}>
-      <div style={{ color:"#6366F1", fontSize:14 }}>Carregando FinanceOS...</div>
+    <div style={{ minHeight:"100vh", background:t.bg, display:"flex", flexDirection:"column", gap:16, alignItems:"center", justifyContent:"center" }}>
+      <BrandLogo size={48} showText={false}/>
+      <span className="fos-spinner" style={{ width:22, height:22, color:"#6366F1" }}/>
+    </div>
+  );
+
+  if (loadError && getToken()) return (
+    <div style={{ minHeight:"100vh", background:t.bg, color:t.text, display:"flex", alignItems:"center", justifyContent:"center", padding:24, fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif' }}>
+      <div style={{ maxWidth:380, textAlign:"center" }}>
+        <div style={{ width:56, height:56, margin:"0 auto 16px", borderRadius:16, background:"rgba(239,68,68,0.12)", color:"#EF4444", display:"flex", alignItems:"center", justifyContent:"center" }}>
+          <Icon name="alert" size={28}/>
+        </div>
+        <div style={{ fontSize:18, fontWeight:700, marginBottom:6 }}>Não conseguimos carregar seus dados</div>
+        <div style={{ fontSize:14, color:t.muted, marginBottom:20 }}>{loadError}</div>
+        <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
+          <Button t={t} variant="secondary" onClick={handleLogout}>Sair</Button>
+          <Button t={t} variant="primary" icon="refresh" onClick={() => loadData()}>Tentar novamente</Button>
+        </div>
+      </div>
     </div>
   );
 
@@ -133,13 +158,14 @@ export default function App() {
     dashboard:    <Dashboard    debts={debts} t={t} salary={salary} cashBalance={cashBalance} />,
     dividas:      <Dividas      debts={debts} setDebts={setDebts} t={t} showToast={showToast} />,
     planejamento: <Planejamento debts={debts} t={t} salary={salary} />,
-    inteligencia: <Inteligencia debts={debts} t={t} salary={salary} />,
+    inteligencia: <Inteligencia debts={debts} t={t} salary={salary} onNavigate={handleSetScreen} onOpenSalary={() => setShowSalary(true)} />,
     relatorios:   <Relatorios   debts={debts} t={t} showToast={showToast} salary={salary} />,
     arquivo:      <Arquivo      debts={debts} setDebts={setDebts} t={t} showToast={showToast} />,
     auditoria:    <Auditoria    t={t} />,
   };
 
   return (
+    <ConfirmProvider t={t}>
     <div style={{ minHeight:"100vh", background:t.bg, color:t.text, fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif' }}>
       <style>{`
         *, *::before, *::after { box-sizing: border-box; }
@@ -147,6 +173,19 @@ export default function App() {
         @keyframes fadeIn  { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
         @keyframes slideUp { from { opacity:0; transform:translateY(20px) scale(0.97); } to { opacity:1; transform:translateY(0) scale(1); } }
         @keyframes bounce  { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
+        @keyframes spin    { to { transform: rotate(360deg); } }
+        @keyframes shimmer { 0% { opacity:.55 } 50% { opacity:1 } 100% { opacity:.55 } }
+        .fos-spinner { display:inline-block; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; animation: spin .7s linear infinite; }
+        .skeleton { animation: shimmer 1.4s ease-in-out infinite; }
+        .fos-btn:not(:disabled):hover  { filter: brightness(1.08); }
+        .fos-btn:not(:disabled):active { transform: scale(0.97); }
+        .fos-nav:hover { background: ${t.primaryDim} !important; color: ${t.primary} !important; }
+        button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+          outline: 2px solid ${t.primary}; outline-offset: 2px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
         /* Modais acima do botão flutuante do assistente */
         .modal-overlay { z-index:1100 !important; }
         ::-webkit-scrollbar { width:4px; height:4px }
@@ -236,10 +275,7 @@ export default function App() {
           paddingLeft: mobile ? 12 : 20, paddingRight: mobile ? 12 : 20, backdropFilter:"blur(12px)",
         }}>
           <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-            <button onClick={handleHamburger}
-              style={{ background:"transparent", border:"none", cursor:"pointer", color:t.muted, fontSize:18, padding:"4px 6px", borderRadius:6, flexShrink:0 }}>
-              ☰
-            </button>
+            <IconButton t={t} icon="menu" label={mobile ? "Abrir menu" : (collapsed ? "Expandir menu" : "Recolher menu")} onClick={handleHamburger}/>
             {mobile ? (
               <BrandLogo size={28} showText layout="row"
                 textColor={t.text}
@@ -268,22 +304,7 @@ export default function App() {
                     : `Salário: ${fmt(salary)}${cashBalance > 0 ? ` · Caixa: ${fmt(cashBalance)}` : ""}${effectiveDate ? ` · desde ${effectiveDate.split("-").reverse().join("/")}` : ""}`)
                 : "⚠ Configurar salário"}
             </button>
-            {!mobile && (
-              <button onClick={toggleDark} style={{
-                background:t.primaryDim, border:`1px solid ${t.border}`, borderRadius:8,
-                padding:"6px 14px", cursor:"pointer", color:t.text, fontSize:12, fontWeight:500, fontFamily:"inherit",
-              }}>
-                {dark ? "☀️ Claro" : "🌙 Escuro"}
-              </button>
-            )}
-            {mobile && (
-              <button onClick={toggleDark} style={{
-                background:t.primaryDim, border:`1px solid ${t.border}`, borderRadius:8,
-                padding:"6px 10px", cursor:"pointer", color:t.text, fontSize:14, fontFamily:"inherit",
-              }}>
-                {dark ? "☀️" : "🌙"}
-              </button>
-            )}
+            <IconButton t={t} icon={dark ? "sun" : "moon"} label={dark ? "Usar tema claro" : "Usar tema escuro"} onClick={toggleDark} variant="secondary"/>
           </div>
         </div>
 
@@ -293,13 +314,28 @@ export default function App() {
           maxWidth:1280, margin:"0 auto",
         }}>
           {mobile && screen === "dashboard" && <InstallBanner t={t}/>}
-          {screens[screen]}
+          <Suspense fallback={<ScreenLoading t={t}/>}>
+            {screens[screen]}
+          </Suspense>
         </div>
       </div>
 
       {mobile && <BottomNav screen={screen} setScreen={handleSetScreen} onMore={() => setMobileOpen(true)} t={t}/>}
 
-      <AssistantChat debts={debts} salary={salary} t={t} mobile={mobile} />
+      <Suspense fallback={null}>
+        <AssistantChat debts={debts} salary={salary} t={t} mobile={mobile} />
+      </Suspense>
+    </div>
+    </ConfirmProvider>
+  );
+}
+
+function ScreenLoading({ t }) {
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:14 }} aria-busy="true" aria-label="Carregando">
+      {[38, 120, 120, 220].map((h, i) => (
+        <div key={i} className="skeleton" style={{ height:h, borderRadius:14, background:t.card, border:`1px solid ${t.border}`, width: i === 0 ? "40%" : "100%" }}/>
+      ))}
     </div>
   );
 }

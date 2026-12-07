@@ -27,13 +27,13 @@ export const STATUS_CFG = {
 };
 
 export const MENU = [
-  { id:"dashboard",    label:"Dashboard",     icon:"⊞" },
-  { id:"dividas",      label:"Dívidas",       icon:"⬡" },
-  { id:"planejamento", label:"Planejamento",  icon:"◈" },
-  { id:"inteligencia", label:"Inteligência",  icon:"◎" },
-  { id:"relatorios",   label:"Relatórios",    icon:"◫" },
-  { id:"arquivo",      label:"Arquivo",       icon:"🗄" },
-  { id:"auditoria",    label:"Auditoria",     icon:"◷" },
+  { id:"dashboard",    label:"Dashboard",     icon:"dashboard" },
+  { id:"dividas",      label:"Dívidas",       icon:"debts" },
+  { id:"planejamento", label:"Planejamento",  icon:"plan" },
+  { id:"inteligencia", label:"Inteligência",  icon:"insight" },
+  { id:"relatorios",   label:"Relatórios",    icon:"reports" },
+  { id:"arquivo",      label:"Arquivo",       icon:"archive" },
+  { id:"auditoria",    label:"Auditoria",     icon:"audit" },
 ];
 
 export const PIE_COLORS = ["#6366F1","#10B981","#F59E0B","#EF4444","#0EA5E9","#8B5CF6","#EC4899"];

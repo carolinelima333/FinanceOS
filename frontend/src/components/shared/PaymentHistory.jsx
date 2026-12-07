@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../../lib/api.js";
 import { fmt } from "../../constants.js";
+import { Icon } from "../ui/Icon.jsx";
 
 const fmtWhen = iso => new Date(iso).toLocaleString("pt-BR", { day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" });
 
@@ -26,11 +27,12 @@ export function PaymentHistory({ debtId, t }) {
 
   return (
     <div>
-      <button onClick={toggle} style={{
-        padding:"5px 10px", borderRadius:7, border:`1px solid ${t.border}`, cursor:"pointer",
-        fontSize:11, background:"transparent", color:t.muted, fontFamily:"inherit",
+      <button onClick={toggle} aria-expanded={open} className="fos-btn" style={{
+        display:"inline-flex", alignItems:"center", gap:6,
+        padding:"6px 10px", borderRadius:8, border:`1px solid ${t.border}`, cursor:"pointer",
+        fontSize:12, background:"transparent", color:t.muted, fontFamily:"inherit",
       }}>
-        🕒 {open ? "Ocultar" : "Ver"} histórico de pagamentos
+        <Icon name="clock" size={14}/>{open ? "Ocultar" : "Ver"} histórico de pagamentos
       </button>
 
       {open && (

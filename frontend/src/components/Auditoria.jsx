@@ -1,15 +1,17 @@
 import { useState, useEffect } from "react";
 import { api } from "../lib/api.js";
 import { SectionTitle } from "./shared/SectionTitle.jsx";
+import { Icon } from "./ui/Icon.jsx";
+import { Button } from "./ui/Button.jsx";
 
 const ACTION_CFG = {
-  CRIAR:   { icon:"➕", color:"#10B981", bg:"rgba(16,185,129,0.12)",  label:"Criado"    },
-  EDITAR:  { icon:"✏️", color:"#6366F1", bg:"rgba(99,102,241,0.12)",  label:"Editado"   },
-  PAGAR:   { icon:"💵", color:"#10B981", bg:"rgba(16,185,129,0.12)",  label:"Pagamento" },
-  EXCLUIR: { icon:"🗑️", color:"#EF4444", bg:"rgba(239,68,68,0.12)",   label:"Excluído"  },
-  COMPARTILHAR: { icon:"👥", color:"#0EA5E9", bg:"rgba(14,165,233,0.12)", label:"Compartilhado" },
-  SALARIO: { icon:"💰", color:"#F59E0B", bg:"rgba(245,158,11,0.12)",  label:"Salário"   },
-  RESERVA: { icon:"🏦", color:"#8B5CF6", bg:"rgba(139,92,246,0.12)",  label:"Reserva"   },
+  CRIAR:        { icon:"plusCircle", color:"#10B981", bg:"rgba(16,185,129,0.12)",  label:"Criado"        },
+  EDITAR:       { icon:"edit",       color:"#6366F1", bg:"rgba(99,102,241,0.12)",  label:"Editado"       },
+  PAGAR:        { icon:"money",      color:"#10B981", bg:"rgba(16,185,129,0.12)",  label:"Pagamento"     },
+  EXCLUIR:      { icon:"trash",      color:"#EF4444", bg:"rgba(239,68,68,0.12)",   label:"Excluído"      },
+  COMPARTILHAR: { icon:"users",      color:"#0EA5E9", bg:"rgba(14,165,233,0.12)",  label:"Compartilhado" },
+  SALARIO:      { icon:"wallet",     color:"#F59E0B", bg:"rgba(245,158,11,0.12)",  label:"Salário"       },
+  RESERVA:      { icon:"bank",       color:"#8B5CF6", bg:"rgba(139,92,246,0.12)",  label:"Reserva"       },
 };
 
 function fmtDate(iso) {
@@ -26,12 +28,14 @@ export function Auditoria({ t }) {
   const [filter,  setFilter]  = useState("TODOS");
   const [page,    setPage]    = useState(1);
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true); setError(null);
     api.getAudit(200)
       .then(setLogs)
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
-  }, []);
+  };
+  useEffect(load, []);
 
   useEffect(() => { setPage(1); }, [filter]);
 
@@ -47,46 +51,59 @@ export function Auditoria({ t }) {
     <div>
       <SectionTitle title="Auditoria" sub="Histórico completo de todas as alterações" t={t} />
 
-      <div className="grid-stat" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))", gap:12, marginBottom:22 }}>
-        {Object.entries(ACTION_CFG).map(([key, cfg]) => (
-          <div key={key} style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:12, padding:"14px 16px", borderTop:`2px solid ${cfg.color}` }}>
-            <div style={{ fontSize:20, marginBottom:4 }}>{cfg.icon}</div>
-            <div style={{ fontSize:22, fontWeight:800, color:cfg.color }}>{counts[key] || 0}</div>
-            <div style={{ fontSize:11, color:t.muted }}>{cfg.label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display:"flex", gap:8, marginBottom:18, flexWrap:"wrap" }}>
-        {filters.map(f => (
-          <button key={f} onClick={() => setFilter(f)} style={{
-            padding:"7px 16px", borderRadius:20, border:`1px solid ${filter===f ? t.primary : t.border}`,
-            background: filter===f ? t.primaryDim : "transparent",
-            color: filter===f ? t.primary : t.muted,
-            fontSize:12, fontWeight: filter===f ? 600 : 400,
-            cursor:"pointer", fontFamily:"inherit",
-          }}>
-            {f === "TODOS" ? `Todos (${logs.length})` : `${ACTION_CFG[f]?.icon} ${ACTION_CFG[f]?.label} (${counts[f]||0})`}
-          </button>
-        ))}
+      {/* Filtros por tipo, com contagem */}
+      <div className="chips-scroll" role="tablist" aria-label="Filtrar por tipo de ação" style={{ display:"flex", gap:8, marginBottom:18, flexWrap:"wrap" }}>
+        {filters.map(f => {
+          const cfg = ACTION_CFG[f];
+          const on  = filter === f;
+          const c   = cfg?.color ?? t.primary;
+          return (
+            <button key={f} role="tab" aria-selected={on} onClick={() => setFilter(f)} className="fos-btn" style={{
+              display:"inline-flex", alignItems:"center", gap:7,
+              padding:"8px 14px", borderRadius:20, border:`1px solid ${on ? c : t.border}`,
+              background: on ? `${c}1F` : t.card, color: on ? c : t.muted,
+              fontSize:12, fontWeight: on ? 700 : 500, cursor:"pointer", fontFamily:"inherit", whiteSpace:"nowrap",
+            }}>
+              {cfg ? <Icon name={cfg.icon} size={15}/> : <Icon name="list" size={15}/>}
+              {cfg ? cfg.label : "Todos"}
+              <span style={{ fontSize:11, fontWeight:700, padding:"1px 7px", borderRadius:10, background: on ? `${c}26` : t.surface, color: on ? c : t.muted }}>
+                {cfg ? (counts[f] || 0) : logs.length}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:16, overflow:"hidden" }}>
         {loading && (
-          <div style={{ padding:40, textAlign:"center", color:t.muted, fontSize:13 }}>Carregando histórico...</div>
+          <div style={{ padding:"8px 20px" }} aria-busy="true">
+            {[0,1,2,3].map(i => (
+              <div key={i} className="skeleton" style={{ display:"flex", gap:14, padding:"12px 0", alignItems:"center" }}>
+                <div style={{ width:36, height:36, borderRadius:"50%", background:t.surface }}/>
+                <div style={{ flex:1 }}>
+                  <div style={{ height:12, width:"70%", borderRadius:6, background:t.surface, marginBottom:8 }}/>
+                  <div style={{ height:10, width:"35%", borderRadius:6, background:t.surface }}/>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
         {error && (
-          <div style={{ padding:40, textAlign:"center", color:"#EF4444", fontSize:13 }}>
-            Erro ao carregar auditoria. Execute o SQL de migração no Supabase primeiro.
+          <div style={{ padding:"36px 20px", textAlign:"center" }}>
+            <div style={{ color:"#EF4444", display:"flex", justifyContent:"center", marginBottom:10 }}><Icon name="alert" size={26}/></div>
+            <div style={{ fontSize:14, fontWeight:600, color:t.text, marginBottom:4 }}>Não foi possível carregar o histórico</div>
+            <div style={{ fontSize:12, color:t.muted, marginBottom:14 }}>{error}</div>
+            <Button t={t} variant="secondary" icon="refresh" onClick={load}>Tentar novamente</Button>
           </div>
         )}
         {!loading && !error && visible.length === 0 && (
-          <div style={{ padding:40, textAlign:"center", color:t.muted, fontSize:13 }}>
-            Nenhuma atividade registrada ainda.
+          <div style={{ padding:"40px 20px", textAlign:"center", color:t.muted, fontSize:13 }}>
+            <div style={{ display:"flex", justifyContent:"center", marginBottom:10 }}><Icon name="audit" size={26}/></div>
+            {filter === "TODOS" ? "Nenhuma atividade registrada ainda." : "Nenhuma atividade deste tipo."}
           </div>
         )}
         {!loading && !error && pageItems.map((log, i) => {
-          const cfg = ACTION_CFG[log.action] || { icon:"·", color:t.muted, bg:t.surface, label:log.action };
+          const cfg = ACTION_CFG[log.action] || { icon:"info", color:t.muted, bg:t.surface, label:log.action };
           return (
             <div key={log.id} style={{
               display:"flex", gap:14, padding:"14px 20px",
@@ -94,11 +111,10 @@ export function Auditoria({ t }) {
               alignItems:"flex-start",
             }}>
               <div style={{
-                width:36, height:36, borderRadius:"50%", background:cfg.bg,
-                display:"flex", alignItems:"center", justifyContent:"center",
-                fontSize:16, flexShrink:0,
+                width:36, height:36, borderRadius:"50%", background:cfg.bg, color:cfg.color,
+                display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0,
               }}>
-                {cfg.icon}
+                <Icon name={cfg.icon} size={17}/>
               </div>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8 }}>
@@ -125,31 +141,11 @@ export function Auditoria({ t }) {
 
       {!loading && !error && visible.length > 0 && (
         <div style={{ display:"flex", justifyContent:"center", alignItems:"center", gap:10, marginTop:16 }}>
-          <button
-            onClick={() => setPage(p => Math.max(1, p - 1))}
-            disabled={page === 1}
-            style={{
-              padding:"6px 14px", borderRadius:8, border:`1px solid ${t.border}`,
-              background:"transparent", color: page === 1 ? t.muted : t.text,
-              fontSize:12, cursor: page === 1 ? "default" : "pointer", fontFamily:"inherit",
-              opacity: page === 1 ? 0.5 : 1,
-            }}
-          >
-            Anterior
-          </button>
+          <Button t={t} size="sm" variant="secondary" icon="chevronLeft" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Anterior</Button>
           <span style={{ fontSize:12, color:t.muted }}>Página {page} de {totalPages}</span>
-          <button
-            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-            style={{
-              padding:"6px 14px", borderRadius:8, border:`1px solid ${t.border}`,
-              background:"transparent", color: page === totalPages ? t.muted : t.text,
-              fontSize:12, cursor: page === totalPages ? "default" : "pointer", fontFamily:"inherit",
-              opacity: page === totalPages ? 0.5 : 1,
-            }}
-          >
-            Próxima
-          </button>
+          <Button t={t} size="sm" variant="secondary" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
+            Próxima <Icon name="chevronRight" size={14}/>
+          </Button>
         </div>
       )}
     </div>

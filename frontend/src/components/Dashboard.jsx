@@ -7,6 +7,7 @@ import { PIE_COLORS, fmt, fmtK } from "../constants.js";
 import { StatCard }    from "./shared/StatCard.jsx";
 import { SectionTitle } from "./shared/SectionTitle.jsx";
 import { ChartCard, tooltipStyle } from "./shared/ChartCard.jsx";
+import { Icon } from "./ui/Icon.jsx";
 
 export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
   const active     = debts.filter(d => d.status !== "paid");
@@ -24,7 +25,9 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
   const now        = new Date();
   const mesAno     = now.toLocaleDateString("pt-BR", { month:"long", year:"numeric" });
 
-  const months = ["Jun","Jul","Ago","Set","Out","Nov","Dez","Jan","Fev","Mar","Abr","Mai"];
+  // 12 meses a partir do mês atual (ex.: Dez, Jan, Fev...)
+  const MES = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+  const months = Array.from({ length:12 }, (_, i) => MES[(now.getMonth() + i) % 12]);
   const evoData = useMemo(() => months.map((m,i) => {
     const freed     = active.filter(d => d.monthly > 0 && d.rem <= i).reduce((s,d) => s + d.monthly, 0);
     const tRemaining = active.reduce((s,d) => s + Math.max(0, d.total - (i * d.monthly)), 0);
@@ -44,7 +47,7 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
 
       {urgent.length > 0 && (
         <div style={{ background:"rgba(239,68,68,0.08)", border:"1px solid rgba(239,68,68,0.25)", borderRadius:12, padding:"14px 20px", marginBottom:22, display:"flex", alignItems:"center", gap:12 }}>
-          <span style={{ fontSize:20, flexShrink:0 }}>🚨</span>
+          <span style={{ color:"#EF4444", flexShrink:0 }}><Icon name="alert" size={22}/></span>
           <div>
             <div style={{ fontSize:13, fontWeight:700, color:"#EF4444", marginBottom:2 }}>Ação urgente necessária</div>
             <div style={{ fontSize:12, color:t.muted }}>{urgent.map(d => d.creditor).slice(0,3).join(", ")}{urgent.length > 3 ? ` e mais ${urgent.length - 3}` : ""} — parcelas em atraso. Negocie imediatamente.</div>
@@ -53,16 +56,16 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
       )}
 
       <div className="grid-stat" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(175px,1fr))", gap:14, marginBottom:22 }}>
-        <StatCard icon="💰" label="Salário mensal"     value={salary > 0 ? fmt(salary) : "—"} sub={salary > 0 ? "clique no header para editar" : "configure no header"} color="#10B981" t={t} />
-        <StatCard icon="📉" label="Total em dívidas"   value={totalD > 0 ? fmtK(totalD) : "—"} sub={overdueTotal > 0 ? `+${fmtK(overdueTotal)} atrasado` : "valor total"} color="#EF4444" t={t} />
-        <StatCard icon="🔥" label="Comprometimento"    value={salary > 0 ? pct+"%" : "—"} sub={pct>100?"⚠️ Acima de 100%":"da renda"} color={pct>100?"#EF4444":"#F59E0B"} t={t} />
-        <StatCard icon="📆" label="Próx. vencimento"   value={nextDue ? `Dia ${nextDue.due}` : "—"} sub={nextDue ? nextDue.creditor : "sem vencimento cadastrado"} color="#6366F1" t={t} />
-        <StatCard icon="✅" label="Liberam em breve"   value={soonPayoffs.length > 0 ? fmt(soonTotal) : "—"} sub={soonPayoffs.length > 0 ? `${soonPayoffs.length} parcela(s) quitando` : "nenhuma"} color="#10B981" t={t} />
-        <StatCard icon="⟳" label="Em negociação"       value={debts.filter(d=>d.status==="negotiating").length+"x"} sub="credores" color="#F59E0B" t={t} />
+        <StatCard icon="wallet" label="Salário mensal"     value={salary > 0 ? fmt(salary) : "—"} sub={salary > 0 ? "clique no header para editar" : "configure no header"} color="#10B981" t={t} />
+        <StatCard icon="trendDown" label="Total em dívidas"   value={totalD > 0 ? fmtK(totalD) : "—"} sub={overdueTotal > 0 ? `+${fmtK(overdueTotal)} atrasado` : "valor total"} color="#EF4444" t={t} />
+        <StatCard icon="gauge" label="Comprometimento"    value={salary > 0 ? pct+"%" : "—"} sub={pct>100?"Acima de 100% da renda":"da renda"} color={pct>100?"#EF4444":"#F59E0B"} t={t} />
+        <StatCard icon="calendar" label="Próx. vencimento"   value={nextDue ? `Dia ${nextDue.due}` : "—"} sub={nextDue ? nextDue.creditor : "sem vencimento cadastrado"} color="#6366F1" t={t} />
+        <StatCard icon="checkCircle" label="Liberam em breve"   value={soonPayoffs.length > 0 ? fmt(soonTotal) : "—"} sub={soonPayoffs.length > 0 ? `${soonPayoffs.length} parcela(s) quitando` : "nenhuma"} color="#10B981" t={t} />
+        <StatCard icon="handshake" label="Em negociação"       value={debts.filter(d=>d.status==="negotiating").length+"x"} sub="credores" color="#F59E0B" t={t} />
       </div>
 
       <div className="grid-2col" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18, marginBottom:18 }}>
-        <ChartCard title="📊 Evolução das dívidas (R$ mil)" t={t}>
+        <ChartCard title="Evolução das dívidas (R$ mil)" icon="trendDown" t={t} empty={active.length === 0 ? "Sem dívidas em aberto. 🎉" : null}>
           <AreaChart data={evoData}>
             <defs>
               <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
@@ -78,7 +81,7 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
           </AreaChart>
         </ChartCard>
 
-        <ChartCard title="🍩 Distribuição por categoria" t={t}>
+        <ChartCard title="Distribuição por categoria" icon="reports" t={t} empty={pieData.length === 0 ? "Cadastre dívidas com parcela para ver a distribuição." : null}>
           <PieChart>
             <Pie data={pieData} cx="40%" cy="50%" innerRadius={55} outerRadius={85} dataKey="value" paddingAngle={3}>
               {pieData.map((_,i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]}/>)}
@@ -91,9 +94,14 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
 
       <div className="grid-2col" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18 }}>
         <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:16, padding:24 }}>
-          <div style={{ fontSize:14, fontWeight:600, color:t.text, marginBottom:16 }}>🎯 Quitam em breve — libera dinheiro</div>
-          {soonPayoffs.map(d => (
-            <div key={d.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"10px 0", borderBottom:`1px solid ${t.border}` }}>
+          <div style={{ display:"flex", alignItems:"center", gap:8, fontSize:14, fontWeight:600, color:t.text, marginBottom:12 }}>
+            <span style={{ color:"#10B981" }}><Icon name="checkCircle" size={17}/></span>Quitam em breve — libera dinheiro
+          </div>
+          {soonPayoffs.length === 0 && (
+            <div style={{ fontSize:13, color:t.muted, padding:"18px 0" }}>Nenhuma dívida termina nos próximos 3 meses.</div>
+          )}
+          {soonPayoffs.map((d, i) => (
+            <div key={d.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"10px 0", borderBottom: i < soonPayoffs.length - 1 ? `1px solid ${t.border}` : "none" }}>
               <div>
                 <div style={{ fontSize:13, color:t.text, fontWeight:500 }}>{d.creditor}</div>
                 <div style={{ fontSize:11, color:t.muted }}>{d.rem===1 ? "Última parcela! 🎉" : d.rem+"x restantes"}</div>
@@ -107,7 +115,9 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
         </div>
 
         <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:16, padding:24 }}>
-          <div style={{ fontSize:14, fontWeight:600, color:t.text, marginBottom:16 }}>📈 Comprometimento da renda</div>
+          <div style={{ display:"flex", alignItems:"center", gap:8, fontSize:14, fontWeight:600, color:t.text, marginBottom:16 }}>
+            <span style={{ color:"#F59E0B" }}><Icon name="gauge" size={17}/></span>Comprometimento da renda
+          </div>
           <div style={{ marginBottom:18 }}>
             <div style={{ display:"flex", justifyContent:"space-between", marginBottom:7 }}>
               <span style={{ fontSize:12, color:t.muted }}>Comprometido</span>

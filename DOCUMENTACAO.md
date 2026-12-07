@@ -611,8 +611,10 @@ Gerenciamento completo das dívidas **em aberto**. Assim que uma dívida atinge 
 Simulador de estratégia de quitação de dívidas.
 
 **Funcionalidades:**
-- Seleção de estratégia: **Snowball** (menor dívida primeiro) ou **Avalanche** (maior parcela primeiro)
-- Input de salário para simulação (independente do salário cadastrado)
+- Seleção de estratégia em dois botões: **Bola de neve** (menor saldo primeiro) ou **Avalanche** (maior parcela primeiro)
+- Input de salário para simulação (independente do salário cadastrado — não altera o salário salvo)
+- Cards (`StatCard`): salário simulado, moradia, outras dívidas e saldo livre/déficit
+- Gráfico de projeção começa no mês atual; mensagens quando não há saldo devedor ou salário
 - Breakdown orçamentário: moradia (30%), dívidas (40%), saldo disponível
 - Gráfico de projeção de 12 meses mostrando evolução do saldo devedor
 - Destaque da próxima dívida a ser quitada
@@ -643,7 +645,9 @@ Análise inteligente da saúde financeira do usuário.
 **Recomendações Personalizadas:**
 - Geradas automaticamente com base no perfil do usuário
 - Até 6 recomendações priorizadas
-- Links para recursos externos: consumer.gov.br, Procon, detalhes da lei
+- Links para recursos externos: consumidor.gov.br e texto da Lei 14.181/2021 (abrem em nova aba)
+
+**Ações dos alertas:** "Ver dívidas" leva à tela Dívidas; "Configurar salário" abre o modal de salário; "Ler a lei" abre a lei no site do Planalto. Alertas sem ação não exibem botão.
 
 ---
 
@@ -652,8 +656,11 @@ Análise inteligente da saúde financeira do usuário.
 Exportação e visualização de dados históricos.
 
 **Gráficos:**
-- Barras — histórico de pagamentos dos últimos 6 meses
-- Pizza — distribuição por categoria de dívida
+- Barras — pagamentos dos últimos 6 meses
+- Barras horizontais — parcelas por categoria
+- Mensagem no lugar do gráfico quando não há dados
+
+**Ações:** botões "Exportar PDF", "Exportar Excel" (mostra "Gerando Excel..." e bloqueia novo clique) e "Enviar por e-mail" (modal padrão, fecha com Esc).
 
 **Exportação Excel:**
 Gera arquivo `.xlsx` com 3 abas:
@@ -690,9 +697,9 @@ Consulta de dívidas quitadas (status `paid`). Não faz parte da Gestão de Dív
 Log completo e filtrado de todas as ações do usuário.
 
 **Funcionalidades:**
-- Filtro por tipo de ação: TODOS, CRIAR, EDITAR, PAGAR, EXCLUIR, COMPARTILHAR, SALARIO, RESERVA
+- Filtro por tipo de ação (chips com ícone e contagem): Todos, Criado, Editado, Pagamento, Excluído, Compartilhado, Salário, Reserva
+- Carregamento com esqueleto; em caso de erro, botão **Tentar novamente**
 - Autor de cada ação ("por você" ou o e-mail de quem fez), incluindo ações de outras pessoas em dívidas compartilhadas
-- Cards de contagem por tipo de ação
 - Timeline cronológica (mais recente primeiro)
 - Comparação antes/depois para cada alteração
 - Timestamps precisos
@@ -719,14 +726,34 @@ Log completo e filtrado de todas as ações do usuário.
 - Cards de números (`.grid-stat`) em 2 colunas até 480px
 - Botão do assistente acima da barra inferior; modais ficam acima dele
 
+### Base de interface (`src/components/ui/`)
+
+Componentes reaproveitáveis — use-os em vez de estilos soltos em `<button>`/modais novos:
+
+| Componente | Uso |
+|---|---|
+| `Icon` | Ícones SVG por nome (`dashboard`, `debts`, `plan`, `users`, `trash`, `edit`, `money`, `check`, `alert`, …). Também usado no menu (`MENU[].icon` em `constants.js`) |
+| `Button` | Variantes `primary`, `success`, `danger`, `secondary`, `ghost` e tons suaves `softDanger`/`softSuccess`/`softWarning`/`softInfo`; tamanhos `sm`/`md`/`lg`; `icon`; `loading` (mostra spinner e bloqueia novo clique); `full` |
+| `IconButton` | Botão só com ícone (exige `label` para acessibilidade) |
+| `Modal` | Janela padrão: título, subtítulo, ícone (`tone` para cor), rodapé; fecha com **Esc** ou clique fora; trava a rolagem da página e foca o primeiro campo. No celular vira folha presa embaixo |
+| `ConfirmProvider` / `useConfirm()` | Confirmação do próprio app no lugar do `window.confirm`: `if (await confirm({ title, message, confirmLabel, danger:true })) …` |
+
+**Comportamentos de usabilidade:**
+- Botões de salvar/pagar/compartilhar ficam em "Salvando…/Registrando…" e não aceitam segundo clique (evita pagar a mesma parcela duas vezes)
+- Excluir dívida (Dívidas e Arquivo), remover/sair de compartilhamento e **"Quitar"** pedem confirmação. Quitar avisa que as parcelas restantes não são registradas como pagas
+- Falha ao carregar os dados (servidor fora, sem internet) mostra tela com **Tentar novamente** em vez de deslogar
+- Mensagens de erro ficam 6 s na tela (sucesso: 3,2 s); foco visível para navegação por teclado; animações reduzidas se o sistema pedir (`prefers-reduced-motion`)
+
+**Desempenho:** as telas são carregadas sob demanda (`React.lazy` em `App.jsx`) e as bibliotecas ficam em arquivos separados (`vite.config.js` → `manualChunks`): `react`, `charts` (Recharts) e `excel` (write-excel-file). A tela de login baixa ~58 kB (gzip) em vez de ~217 kB; gráficos só são baixados ao abrir uma tela com gráfico e o Excel só em Relatórios.
+
 ### Componentes Compartilhados
 
 | Componente | Descrição |
 |---|---|
-| `StatCard` | Card com ícone, valor principal e subtexto |
+| `StatCard` | Card com ícone (nome do `Icon` ou emoji) em selo colorido, rótulo, valor principal e subtexto |
 | `Badge` | Tag colorida para status e categorias |
 | `SectionTitle` | Cabeçalho de seção com título e subtítulo |
-| `ChartCard` | Container responsivo para gráficos Recharts |
+| `ChartCard` | Container responsivo para gráficos Recharts, com ícone no título e mensagem `empty` quando não há dados |
 | `BrandLogo` | Logo do FinanceOS (variantes texto e ícone) |
 | `Toast` | Notificações de sucesso/erro/info temporárias |
 | `Sidebar` | Navegação lateral com menu e toggle de tema |
@@ -909,6 +936,7 @@ c:\Projetos\financeiro\
 │       │   ├── api.js                # Cliente HTTP — fetch wrapper com auth header
 │       │   └── install.js            # PWA: registro do service worker e hook useInstall()
 │       ├── components/
+│       │   ├── ui/                   # Base de interface: Icon, Button, Modal, Confirm
 │       │   ├── Dashboard.jsx         # Tela: visão geral financeira
 │       │   ├── Dividas.jsx           # Tela: gestão de dívidas
 │       │   ├── Planejamento.jsx      # Tela: simulador de quitação

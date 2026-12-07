@@ -6,6 +6,9 @@ import { PaymentHistory } from "./shared/PaymentHistory.jsx";
 import { AddDebtModal } from "./modals/AddDebtModal.jsx";
 import { PayModal }     from "./modals/PayModal.jsx";
 import { ShareModal }   from "./modals/ShareModal.jsx";
+import { Button, IconButton } from "./ui/Button.jsx";
+import { Icon }         from "./ui/Icon.jsx";
+import { useConfirm }   from "./ui/Confirm.jsx";
 
 export function Dividas({ debts, setDebts, t, showToast }) {
   const [filter,      setFilter]      = useState("all");
@@ -18,13 +21,23 @@ export function Dividas({ debts, setDebts, t, showToast }) {
   const [paying,  setPaying]  = useState(null);
   const [sharing, setSharing] = useState(null);
   const [sharingPerson, setSharingPerson] = useState(null);
+  const confirm = useConfirm();
   const [viewMode, setViewMode] = useState("list");
 
   const updateStatus = async (id, status) => {
+    if (status === "paid") {
+      const d = debts.find(x => x.id === id);
+      const ok = await confirm({
+        title: "Marcar como quitada?",
+        message: `"${d?.creditor}" sai da lista e vai para o Arquivo. As ${d?.rem ?? 0} parcelas restantes não serão registradas como pagas. Para registrar uma parcela, use "Pagar parcela".`,
+        confirmLabel: "Quitar dívida", icon: "checkCircle",
+      });
+      if (!ok) return;
+    }
     try {
       const updated = await api.updateDebt(id, { status });
       setDebts(p => p.map(d => d.id === id ? { ...d, ...updated } : d));
-      if (status === "paid") showToast("🎉 Dívida quitada! Movida para o Arquivo.");
+      if (status === "paid") showToast("Dívida quitada e movida para o Arquivo.");
       else showToast(`Status: ${STATUS_CFG[status]?.label}`);
     } catch (e) {
       showToast(e.message, "error");
@@ -68,7 +81,12 @@ export function Dividas({ debts, setDebts, t, showToast }) {
   };
 
   const del = async (id, name) => {
-    if (!confirm(`Excluir "${name}"?`)) return;
+    const ok = await confirm({
+      title: "Excluir dívida?",
+      message: `"${name}" e o histórico de pagamentos dela serão apagados. Essa ação não pode ser desfeita.`,
+      confirmLabel: "Excluir", danger: true,
+    });
+    if (!ok) return;
     try {
       await api.deleteDebt(id);
       setDebts(p => p.filter(d => d.id !== id));
@@ -191,16 +209,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
               Por pessoa
             </button>
           </div>
-          <button onClick={() => setShowAdd(true)} style={{
-            display:"flex", alignItems:"center", gap:9,
-            padding:"12px 24px", borderRadius:12, border:"none", cursor:"pointer",
-            background:"linear-gradient(135deg,#6366F1,#4F46E5)",
-            color:"white", fontSize:14, fontWeight:700, fontFamily:"inherit",
-            boxShadow:"0 4px 20px rgba(99,102,241,0.45)", flexShrink:0,
-          }}>
-            <span style={{ fontSize:22, lineHeight:1, fontWeight:300 }}>+</span>
-            <span>Adicionar dívida</span>
-          </button>
+          <Button t={t} variant="primary" size="lg" icon="plus" onClick={() => setShowAdd(true)}>Adicionar dívida</Button>
         </div>
       </div>
 
@@ -284,7 +293,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
               padding:"9px 14px", borderRadius:10, border:"none", cursor:"pointer",
               background:"rgba(14,165,233,0.12)", color:"#0EA5E9",
               fontSize:12, fontWeight:700, fontFamily:"inherit", whiteSpace:"nowrap",
-            }}>👥 Compartilhar todas de {filterFor}</button>
+            }}><span style={{ display:"inline-flex", alignItems:"center", gap:6 }}><Icon name="users" size={15}/>Compartilhar todas de {filterFor}</span></button>
           )}
         </div>
       )}
@@ -350,16 +359,14 @@ function DebtRow({ d, t, setEditing, setPaying, setSharing, updateStatus, del })
         </div>
         <div className="debt-actions" style={{ display:"flex", flexDirection:"column", gap:7, alignItems:"flex-end", flexShrink:0 }}>
           {canPay && (
-            <button onClick={() => setPaying(d)} style={{ padding:"10px 18px", borderRadius:10, border:"none", cursor:"pointer", background:"linear-gradient(135deg,#10B981,#059669)", color:"white", fontSize:13, fontWeight:700, fontFamily:"inherit", whiteSpace:"nowrap", boxShadow:"0 2px 14px rgba(16,185,129,0.3)" }}>
-              💰 Pagar parcela
-            </button>
+            <Button t={t} variant="success" icon="money" onClick={() => setPaying(d)}>Pagar parcela</Button>
           )}
-          <div style={{ display:"flex", gap:5, flexWrap:"wrap", justifyContent:"flex-end" }}>
-            <button onClick={() => setEditing(d)} style={{ padding:"5px 10px", borderRadius:7, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:11, background:"transparent", color:t.muted, fontFamily:"inherit" }}>✏️ Editar</button>
-            <button onClick={() => setSharing(d)} title="Compartilhar" style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(14,165,233,0.1)", color:"#0EA5E9", fontFamily:"inherit" }}>👥 Compartilhar</button>
-            <button onClick={() => updateStatus(d.id,"negotiating")} style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(245,158,11,0.1)", color:"#F59E0B", fontFamily:"inherit" }}>⟳ Negociar</button>
-            <button onClick={() => updateStatus(d.id,"paid")} style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(16,185,129,0.1)", color:"#10B981", fontFamily:"inherit" }}>✓ Quitar</button>
-            {d.is_owner !== false && <button onClick={() => del(d.id, d.creditor)} style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>}
+          <div style={{ display:"flex", gap:6, flexWrap:"wrap", justifyContent:"flex-end" }}>
+            <Button t={t} size="sm" variant="secondary" icon="edit" onClick={() => setEditing(d)}>Editar</Button>
+            <Button t={t} size="sm" variant="softInfo" icon="users" onClick={() => setSharing(d)}>Compartilhar</Button>
+            <Button t={t} size="sm" variant="softWarning" icon="handshake" onClick={() => updateStatus(d.id,"negotiating")}>Negociar</Button>
+            <Button t={t} size="sm" variant="softSuccess" icon="check" onClick={() => updateStatus(d.id,"paid")}>Quitar</Button>
+            {d.is_owner !== false && <IconButton t={t} size={30} variant="softDanger" icon="trash" label={`Excluir ${d.creditor}`} onClick={() => del(d.id, d.creditor)}/>}
           </div>
         </div>
       </div>
@@ -377,9 +384,13 @@ function DebtRow({ d, t, setEditing, setPaying, setSharing, updateStatus, del })
 ───────────────────────────────────────────────────────────────*/
 function EmptyState({ t, onAdd }) {
   return (
-    <div style={{ padding:"48px", textAlign:"center", color:t.muted, fontSize:14, background:t.card, border:`1px solid ${t.border}`, borderRadius:14 }}>
-      <div>Nenhuma dívida encontrada.</div>
-      <button onClick={onAdd} style={{ marginTop:14, padding:"10px 20px", borderRadius:9, border:"none", cursor:"pointer", fontSize:13, fontWeight:700, background:"#6366F1", color:"white", fontFamily:"inherit" }}>＋ Adicionar dívida</button>
+    <div style={{ padding:"44px 24px", textAlign:"center", color:t.muted, fontSize:14, background:t.card, border:`1px dashed ${t.border}`, borderRadius:16 }}>
+      <div style={{ width:52, height:52, margin:"0 auto 12px", borderRadius:14, background:t.primaryDim, color:t.primary, display:"flex", alignItems:"center", justifyContent:"center" }}>
+        <Icon name="search" size={24}/>
+      </div>
+      <div style={{ fontSize:15, fontWeight:600, color:t.text, marginBottom:4 }}>Nenhuma dívida encontrada</div>
+      <div style={{ marginBottom:16 }}>Ajuste os filtros ou cadastre uma nova dívida.</div>
+      <Button t={t} variant="primary" icon="plus" onClick={onAdd}>Adicionar dívida</Button>
     </div>
   );
 }
@@ -441,7 +452,7 @@ function GroupedView({ filtered, t, setEditing, setPaying, setSharing, updateSta
                     padding:"8px 12px", borderRadius:9, border:"none", cursor:"pointer",
                     background:"rgba(14,165,233,0.12)", color:"#0EA5E9",
                     fontSize:12, fontWeight:700, fontFamily:"inherit", whiteSpace:"nowrap",
-                  }}>👥 Compartilhar todas</button>
+                  }}><span style={{ display:"inline-flex", alignItems:"center", gap:6 }}><Icon name="users" size={15}/>Compartilhar todas</span></button>
                 )}
                 <div style={{ textAlign:"right" }}>
                   <div style={{ fontSize:10, color:t.muted, fontWeight:500, textTransform:"uppercase", letterSpacing:"0.5px" }}>Parcela mensal</div>
@@ -531,16 +542,12 @@ function PersonDebtCard({ d, t, accent, setEditing, setPaying, setSharing, updat
 
       {/* Ações */}
       <div className="debt-actions" style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-        {canPay && (
-          <button onClick={() => setPaying(d)} style={{ flex:1, padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", background:"linear-gradient(135deg,#10B981,#059669)", color:"white", fontSize:12, fontWeight:700, fontFamily:"inherit", whiteSpace:"nowrap", boxShadow:"0 2px 10px rgba(16,185,129,0.25)" }}>
-            💰 Pagar
-          </button>
-        )}
-        <button onClick={() => setEditing(d)} style={{ padding:"8px 10px", borderRadius:9, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:12, background:"transparent", color:t.muted, fontFamily:"inherit" }}>✏️</button>
-        <button onClick={() => setSharing(d)} title="Compartilhar" style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(14,165,233,0.1)", color:"#0EA5E9", fontFamily:"inherit" }}>👥</button>
-        <button onClick={() => updateStatus(d.id,"negotiating")} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(245,158,11,0.1)", color:"#F59E0B", fontFamily:"inherit" }}>⟳</button>
-        <button onClick={() => updateStatus(d.id,"paid")} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(16,185,129,0.1)", color:"#10B981", fontFamily:"inherit" }}>✓</button>
-        {d.is_owner !== false && <button onClick={() => del(d.id, d.creditor)} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>}
+        {canPay && <Button t={t} size="sm" variant="success" icon="money" onClick={() => setPaying(d)} style={{ flex:1 }}>Pagar</Button>}
+        <IconButton t={t} size={32} variant="secondary"   icon="edit"      label="Editar"        onClick={() => setEditing(d)}/>
+        <IconButton t={t} size={32} variant="softInfo"    icon="users"     label="Compartilhar"  onClick={() => setSharing(d)}/>
+        <IconButton t={t} size={32} variant="softWarning" icon="handshake" label="Negociar"      onClick={() => updateStatus(d.id,"negotiating")}/>
+        <IconButton t={t} size={32} variant="softSuccess" icon="check"     label="Quitar"        onClick={() => updateStatus(d.id,"paid")}/>
+        {d.is_owner !== false && <IconButton t={t} size={32} variant="softDanger" icon="trash" label={`Excluir ${d.creditor}`} onClick={() => del(d.id, d.creditor)}/>}
       </div>
     </div>
   );
@@ -556,7 +563,7 @@ function SharedTag({ d }) {
   return (
     <span title={received ? `Compartilhada por ${d.owner_email}` : `Compartilhada com ${d.shared_with.join(", ")}`}
       style={{ fontSize:10, padding:"2px 8px", borderRadius:20, background:"rgba(14,165,233,0.12)", color:"#0EA5E9", fontWeight:700, flexShrink:0 }}>
-      👥 Compartilhada
+      <span style={{ display:"inline-flex", alignItems:"center", gap:4 }}><Icon name="users" size={11} stroke={2.4}/>Compartilhada</span>
     </span>
   );
 }

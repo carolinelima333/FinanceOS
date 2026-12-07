@@ -1,5 +1,6 @@
 import { MENU } from "../constants.js";
 import { BrandLogo } from "./shared/BrandLogo.jsx";
+import { Icon } from "./ui/Icon.jsx";
 
 export function Sidebar({ screen, setScreen, t, collapsed, logout, userEmail = "", mobile = false, mobileOpen = false }) {
   const initials = userEmail ? userEmail.slice(0, 2).toUpperCase() : "??";
@@ -38,7 +39,7 @@ export function Sidebar({ screen, setScreen, t, collapsed, logout, userEmail = "
 
       <nav style={{ flex:1, padding:"10px 0", overflowY:"auto" }}>
         {MENU.map(m => (
-          <button key={m.id} onClick={() => setScreen(m.id)} style={{
+          <button key={m.id} onClick={() => setScreen(m.id)} className="fos-nav" aria-current={screen===m.id ? "page" : undefined} title={(!mobile && collapsed) ? m.label : undefined} style={{
             display:"flex", alignItems:"center", gap:10,
             width:"100%", padding: (!mobile && collapsed) ? "12px 0" : "11px 18px",
             border:"none", cursor:"pointer", textAlign:"left",
@@ -50,7 +51,7 @@ export function Sidebar({ screen, setScreen, t, collapsed, logout, userEmail = "
             justifyContent: (!mobile && collapsed) ? "center" : "flex-start",
             fontFamily:"inherit",
           }}>
-            <span style={{ fontSize:18, lineHeight:1 }}>{m.icon}</span>
+            <Icon name={m.icon} size={19} stroke={screen===m.id ? 2.2 : 1.8}/>
             {(mobile || !collapsed) && <span>{m.label}</span>}
           </button>
         ))}
@@ -63,17 +64,25 @@ export function Sidebar({ screen, setScreen, t, collapsed, logout, userEmail = "
         justifyContent: (!mobile && collapsed) ? "center" : "flex-start",
         overflow:"hidden",
       }}>
-        <div onClick={logout} title="Sair" style={{
+        <div style={{
           width:34, height:34, borderRadius:"50%",
           background:"linear-gradient(135deg,#6366F1,#818CF8)",
           display:"flex", alignItems:"center", justifyContent:"center",
-          fontSize:12, fontWeight:700, color:"white", cursor:"pointer", flexShrink:0,
+          fontSize:12, fontWeight:700, color:"white", flexShrink:0,
         }}>{initials}</div>
         {(mobile || !collapsed) && (
-          <div style={{ minWidth:0 }}>
+          <div style={{ minWidth:0, flex:1 }}>
             <div style={{ fontSize:12, fontWeight:600, color:t.text, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{userEmail || "Usuário"}</div>
-            <div style={{ fontSize:10, color:t.muted }}>Clique para sair</div>
+            <div style={{ fontSize:10, color:t.muted }}>Conectado nesta aba</div>
           </div>
+        )}
+        {(mobile || !collapsed) && (
+          <button onClick={logout} title="Sair desta aba" aria-label="Sair desta aba" className="fos-btn" style={{
+            background:"transparent", border:`1px solid ${t.border}`, borderRadius:8, padding:6,
+            color:t.muted, cursor:"pointer", display:"flex", flexShrink:0,
+          }}>
+            <Icon name="logout" size={16}/>
+          </button>
         )}
       </div>
     </div>

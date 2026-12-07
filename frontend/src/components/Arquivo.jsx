@@ -3,6 +3,9 @@ import { api } from "../lib/api.js";
 import { fmt } from "../constants.js";
 import { Badge } from "./shared/Badge.jsx";
 import { PaymentHistory } from "./shared/PaymentHistory.jsx";
+import { Button, IconButton } from "./ui/Button.jsx";
+import { useConfirm } from "./ui/Confirm.jsx";
+import { Icon } from "./ui/Icon.jsx";
 
 const PAGE_SIZE = 10;
 
@@ -10,6 +13,7 @@ export function Arquivo({ debts, setDebts, t, showToast }) {
   const [search,    setSearch]    = useState("");
   const [filterFor, setFilterFor] = useState("all");
   const [viewMode,  setViewMode]  = useState("list");
+  const confirm = useConfirm();
   const [page,      setPage]      = useState(1);
 
   useEffect(() => { setPage(1); }, [search, filterFor, viewMode]);
@@ -34,14 +38,19 @@ export function Arquivo({ debts, setDebts, t, showToast }) {
     try {
       const updated = await api.updateDebt(d.id, { status: "active" });
       setDebts(p => p.map(x => x.id === d.id ? { ...x, ...updated } : x));
-      showToast(`↩ ${d.creditor} reaberta na Gestão de Dívidas`, "info");
+      showToast(`${d.creditor} reaberta na Gestão de Dívidas`, "info");
     } catch (e) {
       showToast(e.message, "error");
     }
   };
 
   const del = async (id, name) => {
-    if (!confirm(`Excluir definitivamente "${name}" do arquivo?`)) return;
+    const ok = await confirm({
+      title: "Excluir definitivamente?",
+      message: `"${name}" e o histórico de pagamentos dela serão apagados. Essa ação não pode ser desfeita.`,
+      confirmLabel: "Excluir", danger: true,
+    });
+    if (!ok) return;
     try {
       await api.deleteDebt(id);
       setDebts(p => p.filter(d => d.id !== id));
@@ -131,31 +140,11 @@ export function Arquivo({ debts, setDebts, t, showToast }) {
 
       {filtered.length > PAGE_SIZE && (
         <div style={{ display:"flex", justifyContent:"center", alignItems:"center", gap:10, marginTop:16 }}>
-          <button
-            onClick={() => setPage(Math.max(1, currentPage - 1))}
-            disabled={currentPage === 1}
-            style={{
-              padding:"6px 14px", borderRadius:8, border:`1px solid ${t.border}`,
-              background:"transparent", color: currentPage === 1 ? t.muted : t.text,
-              fontSize:12, cursor: currentPage === 1 ? "default" : "pointer", fontFamily:"inherit",
-              opacity: currentPage === 1 ? 0.5 : 1,
-            }}
-          >
-            Anterior
-          </button>
+          <Button t={t} size="sm" variant="secondary" icon="chevronLeft" onClick={() => setPage(Math.max(1, currentPage - 1))} disabled={currentPage === 1}>Anterior</Button>
           <span style={{ fontSize:12, color:t.muted }}>Página {currentPage} de {totalPages}</span>
-          <button
-            onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
-            disabled={currentPage === totalPages}
-            style={{
-              padding:"6px 14px", borderRadius:8, border:`1px solid ${t.border}`,
-              background:"transparent", color: currentPage === totalPages ? t.muted : t.text,
-              fontSize:12, cursor: currentPage === totalPages ? "default" : "pointer", fontFamily:"inherit",
-              opacity: currentPage === totalPages ? 0.5 : 1,
-            }}
-          >
-            Próxima
-          </button>
+          <Button t={t} size="sm" variant="secondary" onClick={() => setPage(Math.min(totalPages, currentPage + 1))} disabled={currentPage === totalPages}>
+            Próxima <Icon name="chevronRight" size={14}/>
+          </Button>
         </div>
       )}
     </div>
@@ -183,8 +172,8 @@ function ArchivedRow({ d, t, reactivate, del }) {
           </div>
         </div>
         <div style={{ display:"flex", gap:6, flexShrink:0 }}>
-          <button onClick={() => reactivate(d)} title="Reabrir na Gestão de Dívidas" style={{ padding:"7px 12px", borderRadius:8, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:11, background:"transparent", color:t.muted, fontFamily:"inherit", whiteSpace:"nowrap" }}>↩ Reabrir</button>
-          {d.is_owner !== false && <button onClick={() => del(d.id, d.creditor)} style={{ padding:"7px 12px", borderRadius:8, border:"none", cursor:"pointer", fontSize:11, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>}
+          <Button t={t} size="sm" variant="secondary" icon="undo" onClick={() => reactivate(d)} title="Reabrir na Gestão de Dívidas">Reabrir</Button>
+          {d.is_owner !== false && <IconButton t={t} size={30} variant="softDanger" icon="trash" label={`Excluir ${d.creditor}`} onClick={() => del(d.id, d.creditor)}/>}
         </div>
       </div>
       <div style={{ marginTop:12 }}>
@@ -310,8 +299,8 @@ function PersonArchivedCard({ d, t, accent, reactivate, del }) {
 
       {/* Ações */}
       <div style={{ display:"flex", gap:6 }}>
-        <button onClick={() => reactivate(d)} title="Reabrir na Gestão de Dívidas" style={{ flex:1, padding:"8px 10px", borderRadius:9, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:12, background:"transparent", color:t.muted, fontFamily:"inherit", whiteSpace:"nowrap" }}>↩ Reabrir</button>
-        {d.is_owner !== false && <button onClick={() => del(d.id, d.creditor)} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>}
+        <Button t={t} size="sm" variant="secondary" icon="undo" onClick={() => reactivate(d)} style={{ flex:1 }} title="Reabrir na Gestão de Dívidas">Reabrir</Button>
+        {d.is_owner !== false && <IconButton t={t} size={32} variant="softDanger" icon="trash" label={`Excluir ${d.creditor}`} onClick={() => del(d.id, d.creditor)}/>}
       </div>
 
       <PaymentHistory debtId={d.id} t={t} />
