@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>FinanceOS — Arquitetura do Sistema</title>
+<link rel="stylesheet" href="estilo.css">
+<style>@page { @top-right { content: "Arquitetura do Sistema"; font: 8pt "Segoe UI", Arial, sans-serif; color: #94A3B8; } } @page cover { @top-right { content: none; } }</style>
+<style>
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+  .box { fill: #fff; stroke: #CBD5E1; stroke-width: 1.2; }
+  .box-p { fill: #EEF2FF; stroke: #6366F1; stroke-width: 1.4; }
+  .box-g { fill: #ECFDF5; stroke: #10B981; stroke-width: 1.4; }
+  .box-a { fill: #FFFBEB; stroke: #F59E0B; stroke-width: 1.4; }
+  .box-s { fill: #F0F9FF; stroke: #0EA5E9; stroke-width: 1.4; }
+  .zone { fill: none; stroke: #94A3B8; stroke-dasharray: 5 4; stroke-width: 1; }
+  .t1 { font-size: 13px; font-weight: 700; fill: #0F172A; }
+  .t2 { font-size: 10.5px; fill: #475569; }
+  .t3 { font-size: 9.5px; fill: #64748B; }
+  .tz { font-size: 10px; font-weight: 700; fill: #64748B; letter-spacing: 1px; }
+  .ln { stroke: #475569; stroke-width: 1.4; fill: none; marker-end: url(#arr); }
+  .ln-d { stroke: #94A3B8; stroke-width: 1.2; fill: none; stroke-dasharray: 4 3; marker-end: url(#arr2); }
+  .lbl { font-size: 9.5px; fill: #334155; }
+  .life { stroke: #CBD5E1; stroke-dasharray: 4 3; }
+</style>
+</head>
+<body>
+
+
+<!-- ================= CAPA ================= -->
+<section class="cover">
+  <div class="brand">
+    <svg viewBox="0 0 128 128"><rect width="128" height="128" rx="26" fill="rgba(255,255,255,.16)"/><rect x="22" y="84" width="14" height="22" rx="3" fill="#fff" opacity=".55"/><rect x="42" y="66" width="14" height="40" rx="3" fill="#fff" opacity=".7"/><rect x="62" y="50" width="14" height="56" rx="3" fill="#fff" opacity=".85"/><polyline points="29,78 49,60 69,46 95,26" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="80,22 95,26 91,41" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    FinanceOS
+  </div>
+  <div class="kicker">Documentação técnica</div>
+  <h1>Arquitetura<br>do Sistema</h1>
+  <p class="lead">Visão de contexto, componentes, modelo de dados, segurança, fluxos principais, API e implantação da plataforma FinanceOS.</p>
+  <div class="meta">
+    <div>Versão<b>1.0</b></div>
+    <div>Data<b>07/12/2026</b></div>
+    <div>Público<b>Equipe técnica</b></div>
+  </div>
+</section>
+
+<div class="page-wrap">
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+    <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94A3B8"/></marker>
+  </defs>
+</svg>
+
+<!-- ================= SUMÁRIO ================= -->
+<section class="front">
+  <h2 class="front-title">Sumário</h2>
+  <ol class="toc">
+    <li><span class="n">1</span><a href="#c1">Visão geral</a></li>
+    <li><span class="n">2</span><a href="#c2">Contexto e containers</a></li>
+    <li><span class="n">3</span><a href="#c3">Stack tecnológica</a></li>
+    <li><span class="n">4</span><a href="#c4">Frontend</a></li>
+    <li><span class="n">5</span><a href="#c5">Backend</a></li>
+    <li><span class="n">6</span><a href="#c6">Modelo de dados</a></li>
+    <li><span class="n">7</span><a href="#c7">Segurança</a></li>
+    <li><span class="n">8</span><a href="#c8">Fluxos principais</a></li>
+    <li><span class="n">9</span><a href="#c9">Referência da API</a></li>
+    <li><span class="n">10</span><a href="#c10">Implantação e configuração</a></li>
+    <li><span class="n">11</span><a href="#c11">Decisões de arquitetura</a></li>
+    <li><span class="n">12</span><a href="#c12">Riscos, limitações e próximos passos</a></li>
+  </ol>
+
+  <h2 style="margin-top:12mm">Sobre este documento</h2>
+  <p>Este documento descreve como o FinanceOS é construído e como as partes se comunicam. Ele se destina a desenvolvedores que vão manter ou evoluir o sistema e a quem precisa avaliar segurança, custos ou implantação. O uso das telas está no <strong>Manual do Usuário</strong>. O detalhamento campo a campo de cada rota está em <code>DOCUMENTACAO.md</code>, na raiz do repositório.</p>
+  <table>
+    <thead><tr><th style="width:26%">Item</th><th>Valor</th></tr></thead>
+    <tbody>
+      <tr><td>Sistema</td><td>FinanceOS — gestão financeira pessoal com foco em dívidas</td></tr>
+      <tr><td>Repositório</td><td>Monorepo: <code>frontend/</code>, <code>backend/</code>, <code>supabase/</code></td></tr>
+      <tr><td>Hospedagem</td><td>Vercel (frontend estático + função serverless) e Supabase (PostgreSQL + Auth)</td></tr>
+      <tr><td>Base de referência</td><td>Branch <code>main</code>, dezembro de 2026</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================= 1 ================= -->
+<h1 class="chapter" id="c1"><span class="num">1</span>Visão geral</h1>
+<p class="intro">O FinanceOS é uma aplicação web progressiva (PWA) em que cada usuário cadastra as próprias dívidas, registra pagamentos de parcelas, simula estratégias de quitação e pode compartilhar dívidas com outros usuários, com notificação no app, por e-mail e por push.</p>
+
+<h2>Arquitetura em uma frase</h2>
+<p>Uma <strong>SPA React</strong> servida como arquivos estáticos conversa por <strong>REST/JSON</strong> com uma <strong>API Express</strong> executada como função serverless na Vercel. A API autentica cada requisição com o JWT do <strong>Supabase Auth</strong> e persiste os dados no <strong>PostgreSQL do Supabase</strong>.</p>
+
+<h2>Objetivos de qualidade</h2>
+<div class="grid2">
+  <div class="card"><h4><span class="ico">🔒</span>Isolamento de dados</h4><p>Cada usuário vê apenas as próprias dívidas e as que foram explicitamente compartilhadas com ele.</p></div>
+  <div class="card"><h4><span class="ico">🧾</span>Rastreabilidade</h4><p>Toda alteração gera um registro de auditoria com autor, estado anterior e estado novo.</p></div>
+  <div class="card"><h4><span class="ico">📱</span>Experiência móvel</h4><p>Instalável, com abertura rápida, atualização silenciosa e sem tela branca após deploy.</p></div>
+  <div class="card"><h4><span class="ico">💸</span>Custo operacional baixo</h4><p>Sem servidor dedicado: plataformas gerenciadas com cobrança por uso.</p></div>
+</div>
+
+<h2>Módulos funcionais</h2>
+<table>
+  <thead><tr><th style="width:24%">Módulo</th><th>Responsabilidade</th><th style="width:30%">Onde fica</th></tr></thead>
+  <tbody>
+    <tr><td>Autenticação</td><td>Cadastro, login e validação de token</td><td><code>routes/auth.js</code>, <code>middleware/auth.js</code></td></tr>
+    <tr><td>Dívidas</td><td>CRUD, pagamento de parcela, histórico</td><td><code>routes/debts.js</code>, <code>Dividas.jsx</code></td></tr>
+    <tr><td>Compartilhamento</td><td>Por dívida e por pessoa, regras de acesso</td><td><code>routes/shares.js</code>, <code>lib/access.js</code></td></tr>
+    <tr><td>Notificações</td><td>Sininho, e-mail e Web Push</td><td><code>lib/notify.js</code>, <code>routes/notifications.js</code>, <code>routes/push.js</code></td></tr>
+    <tr><td>Configurações</td><td>Salário, reserva e vigência</td><td><code>routes/settings.js</code></td></tr>
+    <tr><td>Auditoria</td><td>Trilha de alterações</td><td><code>routes/audit.js</code>, tabela <code>audit_log</code></td></tr>
+    <tr><td>Análise</td><td>Dashboard, planejamento, score, assistente</td><td>Somente no frontend (cálculo no cliente)</td></tr>
+    <tr><td>Relatórios</td><td>PDF, Excel e envio por e-mail</td><td><code>Relatorios.jsx</code>, <code>routes/email.js</code></td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 2 ================= -->
+<h1 class="chapter" id="c2"><span class="num">2</span>Contexto e containers</h1>
+<h2>2.1 Diagrama de contexto</h2>
+<figure>
+<svg viewBox="0 0 680 400">
+  <!-- Usuário -->
+  <rect class="box-p" x="250" y="10" width="180" height="56" rx="10"/>
+  <text class="t1" x="340" y="34" text-anchor="middle">Usuário</text>
+  <text class="t2" x="340" y="52" text-anchor="middle">Navegador ou PWA instalado</text>
+
+  <!-- Vercel zone -->
+  <rect class="zone" x="150" y="100" width="380" height="150" rx="12"/>
+  <text class="tz" x="164" y="118">VERCEL · DOMÍNIO ÚNICO</text>
+  <rect class="box" x="170" y="130" width="160" height="100" rx="10"/>
+  <text class="t1" x="250" y="156" text-anchor="middle">Frontend</text>
+  <text class="t2" x="250" y="174" text-anchor="middle">SPA React (Vite)</text>
+  <text class="t3" x="250" y="192" text-anchor="middle">estático · service worker</text>
+  <text class="t3" x="250" y="207" text-anchor="middle">rotas /*</text>
+  <rect class="box-p" x="350" y="130" width="160" height="100" rx="10"/>
+  <text class="t1" x="430" y="156" text-anchor="middle">API</text>
+  <text class="t2" x="430" y="174" text-anchor="middle">Express (Node.js)</text>
+  <text class="t3" x="430" y="192" text-anchor="middle">função serverless</text>
+  <text class="t3" x="430" y="207" text-anchor="middle">rotas /api/*</text>
+
+  <!-- Supabase -->
+  <rect class="zone" x="300" y="290" width="230" height="100" rx="12"/>
+  <text class="tz" x="314" y="306">SUPABASE</text>
+  <rect class="box-g" x="312" y="316" width="98" height="62" rx="8"/>
+  <text class="t1" x="361" y="342" text-anchor="middle">Auth</text>
+  <text class="t3" x="361" y="358" text-anchor="middle">emite JWT</text>
+  <rect class="box-g" x="420" y="316" width="98" height="62" rx="8"/>
+  <text class="t1" x="469" y="342" text-anchor="middle">PostgreSQL</text>
+  <text class="t3" x="469" y="358" text-anchor="middle">dados + RLS</text>
+
+  <!-- Externos -->
+  <rect class="box-a" x="560" y="130" width="112" height="56" rx="10"/>
+  <text class="t1" x="616" y="153" text-anchor="middle">SMTP</text>
+  <text class="t3" x="616" y="170" text-anchor="middle">e-mails</text>
+  <rect class="box-a" x="560" y="214" width="112" height="56" rx="10"/>
+  <text class="t1" x="616" y="237" text-anchor="middle">Push services</text>
+  <text class="t3" x="616" y="254" text-anchor="middle">Apple · Google · Mozilla</text>
+  <rect class="box-s" x="8" y="214" width="122" height="56" rx="10"/>
+  <text class="t1" x="69" y="237" text-anchor="middle">Sites externos</text>
+  <text class="t3" x="69" y="254" text-anchor="middle">Planalto · consumidor.gov</text>
+
+  <!-- Linhas -->
+  <path class="ln" d="M300,66 L265,128"/>
+  <text class="lbl" x="214" y="92">HTML/JS/CSS</text>
+  <path class="ln" d="M380,66 L415,128"/>
+  <text class="lbl" x="404" y="92">HTTPS · JSON · Bearer JWT</text>
+  <path class="ln" d="M430,230 L430,314"/>
+  <text class="lbl" x="436" y="272">supabase-js</text>
+  <text class="lbl" x="436" y="284">(service role)</text>
+  <path class="ln" d="M510,160 L558,158"/>
+  <path class="ln" d="M510,200 L558,236"/>
+  <path class="ln-d" d="M616,214 C640,120 560,30 432,36"/>
+  <text class="lbl" x="560" y="70">entrega push</text>
+  <path class="ln-d" d="M170,210 L132,236"/>
+</svg>
+<figcaption>Figura 1 — Contexto: o usuário acessa um domínio único na Vercel; a API é o único componente que fala com o Supabase e com os serviços de e-mail e push.</figcaption>
+</figure>
+
+<h2>2.2 Containers</h2>
+<table>
+  <thead><tr><th style="width:20%">Container</th><th style="width:22%">Tecnologia</th><th>Responsabilidade</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Frontend</strong></td><td>React 18, Vite 5, Recharts</td><td>Interface, estado da sessão, cálculos analíticos (dashboard, score, projeções, assistente), geração de PDF e Excel no navegador, service worker.</td></tr>
+    <tr><td><strong>API</strong></td><td>Node 18+, Express 4</td><td>Autenticação, regras de negócio sensíveis (pagamento, compartilhamento, permissões), auditoria e disparo de notificações.</td></tr>
+    <tr><td><strong>Supabase Auth</strong></td><td>GoTrue (gerenciado)</td><td>Guarda as credenciais e emite e valida JWTs.</td></tr>
+    <tr><td><strong>PostgreSQL</strong></td><td>Supabase</td><td>Persistência, integridade referencial, RLS, funções <code>SECURITY DEFINER</code> de busca de usuários.</td></tr>
+    <tr><td><strong>SMTP</strong></td><td>Nodemailer</td><td>E-mails de compartilhamento e envio de relatório com anexo.</td></tr>
+    <tr><td><strong>Web Push</strong></td><td>web-push (VAPID)</td><td>Avisos no aparelho com o app fechado.</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 3 ================= -->
+<h1 class="chapter" id="c3"><span class="num">3</span>Stack tecnológica</h1>
+<div class="grid2">
+<div>
+<h3 style="margin-top:0">Backend (<code>backend/package.json</code>)</h3>
+<table>
+  <thead><tr><th>Pacote</th><th>Versão</th><th>Papel</th></tr></thead>
+  <tbody>
+    <tr><td>express</td><td>^4.19</td><td>HTTP e roteamento</td></tr>
+    <tr><td>@supabase/supabase-js</td><td>^2.45</td><td>Banco e Auth</td></tr>
+    <tr><td>helmet</td><td>^8.2</td><td>Cabeçalhos de segurança</td></tr>
+    <tr><td>express-rate-limit</td><td>^8.5</td><td>Limite de requisições</td></tr>
+    <tr><td>cors</td><td>^2.8</td><td>Origem permitida</td></tr>
+    <tr><td>nodemailer</td><td>^8.0</td><td>E-mail SMTP</td></tr>
+    <tr><td>web-push</td><td>^3.6</td><td>Push VAPID</td></tr>
+    <tr><td>dotenv</td><td>^16.4</td><td>Variáveis de ambiente</td></tr>
+  </tbody>
+</table>
+</div>
+<div>
+<h3 style="margin-top:0">Frontend (<code>frontend/package.json</code>)</h3>
+<table>
+  <thead><tr><th>Pacote</th><th>Versão</th><th>Papel</th></tr></thead>
+  <tbody>
+    <tr><td>react / react-dom</td><td>^18.3</td><td>Interface</td></tr>
+    <tr><td>vite</td><td>^5.4</td><td>Build e servidor de dev</td></tr>
+    <tr><td>@vitejs/plugin-react</td><td>^4.3</td><td>JSX e Fast Refresh</td></tr>
+    <tr><td>recharts</td><td>^2.12</td><td>Gráficos</td></tr>
+    <tr><td>write-excel-file</td><td>^4.0</td><td>Planilhas .xlsx</td></tr>
+  </tbody>
+</table>
+<p class="small muted">O frontend não usa biblioteca de estado global, roteador ou framework CSS: estado no componente raiz, navegação por estado de tela e estilos em linha com temas em <code>constants.js</code>.</p>
+</div>
+</div>
+
+<!-- ================= 4 ================= -->
+<h1 class="chapter" id="c4"><span class="num">4</span>Frontend</h1>
+<h2>4.1 Organização</h2>
+<pre>frontend/src/
+├── main.jsx             monta o app dentro do ErrorBoundary
+├── App.jsx              raiz: sessão, dados, tema, tela atual, telas lazy
+├── constants.js         temas (TH.dark/TH.light), status, menu, formatadores
+├── lib/
+│   ├── api.js           cliente HTTP (fetch + Bearer, trata 401)
+│   ├── session.js       sessão por aba (sessionStorage + último login)
+│   ├── install.js       registro do service worker, useInstall()
+│   ├── update.js        detecção e aplicação silenciosa de nova versão
+│   └── push.js          inscrição/cancelamento de Web Push
+└── components/
+    ├── Dashboard, Dividas, Planejamento, Inteligencia,
+    │   Relatorios, Arquivo, Auditoria         telas (React.lazy)
+    ├── AuthScreen, Sidebar, BottomNav, Notifications,
+    │   AssistantChat, InstallApp, PDFPreview, Toast, ErrorBoundary
+    ├── modals/          AddDebt, Pay, Salary, Share
+    ├── shared/          StatCard, Badge, ChartCard, PaymentHistory…
+    └── ui/              Icon, Button, Modal, Confirm (design system)</pre>
+
+<h2>4.2 Estado e navegação</h2>
+<ul>
+  <li><strong>Estado central em <code>App.jsx</code></strong>: lista de dívidas, configurações, tema, tela atual e usuário. As telas recebem dados e callbacks por props.</li>
+  <li><strong>Navegação por estado</strong> (<code>screen</code>), sem roteador. Links profundos usam query string (<code>?tela=dividas&amp;divida=&lt;id&gt;</code> ou <code>&amp;pessoa=&lt;nome&gt;</code>), consumidos ao abrir o app por uma notificação.</li>
+  <li><strong>Cálculos analíticos no cliente</strong>: comprometimento, projeção de 12 meses, Bola de neve/Avalanche, score de risco e respostas do assistente são derivados da lista de dívidas já carregada, sem chamada extra ao servidor.</li>
+  <li><strong>Sessão por aba</strong>: o token fica em <code>sessionStorage</code>, e o <code>localStorage</code> guarda o último login para abas novas. Isso permite usuários diferentes em abas diferentes.</li>
+</ul>
+
+<h2>4.3 Desempenho</h2>
+<ul>
+  <li>Telas carregadas sob demanda com <code>React.lazy</code>.</li>
+  <li><code>manualChunks</code> separa <code>react</code>, <code>charts</code> (Recharts) e <code>excel</code>. A tela de login baixa cerca de 58 kB gzip em vez de 217 kB.</li>
+</ul>
+
+<h2>4.4 PWA, cache e atualização</h2>
+<table>
+  <thead><tr><th style="width:26%">Recurso</th><th>Comportamento</th></tr></thead>
+  <tbody>
+    <tr><td>Manifesto</td><td><code>manifest.webmanifest</code>, <code>display: standalone</code>, ícones 192/512/maskable e apple-touch.</td></tr>
+    <tr><td>Service worker</td><td>Páginas em <em>network-first</em> com limite de 2,5 s (depois usa o cache); <code>/assets/*</code> e <code>/icons/*</code> em <em>cache-first</em>. <strong>Nada de <code>/api/</code> é armazenado.</strong> Cache nomeado por build (<code>fos-&lt;id&gt;</code>), mantendo a versão anterior.</td></tr>
+    <tr><td>Versão</td><td>O plugin <code>fos-build-version</code> gera <code>dist/version.json</code> e injeta <code>__BUILD_ID__</code>.</td></tr>
+    <tr><td>Atualização</td><td>Consulta a versão 3 s após abrir, ao voltar do segundo plano e a cada 5 min. Pré-baixa a nova versão e troca só quando o app volta ao primeiro plano, nunca com modal aberto ou campo em edição. Proteção contra laço via <code>sessionStorage</code>.</td></tr>
+    <tr><td>Resiliência</td><td>Falha ao carregar uma tela de build antigo dispara recarga controlada; <code>ErrorBoundary</code> nunca deixa tela vazia; um vigia no <code>index.html</code> limpa o cache se o app não montar em 6 s.</td></tr>
+    <tr><td>Push</td><td>O SW trata o evento <code>push</code>, mostra a notificação, atualiza o selo do ícone e abre a dívida ao toque.</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 5 ================= -->
+<h1 class="chapter" id="c5"><span class="num">5</span>Backend</h1>
+<h2>5.1 Estrutura</h2>
+<pre>backend/
+├── app.js              instância Express: middlewares e rotas (sem listen)
+├── server.js           execução local: app.listen(PORT)
+├── api/index.js        entrada serverless (reexporta app.js para a Vercel)
+├── middleware/auth.js  requireAuth: valida o Bearer JWT no Supabase
+├── lib/access.js       regras de acesso a dívidas próprias e compartilhadas
+├── lib/notify.js       notificação no app + e-mail + Web Push
+└── routes/             auth, debts, shares, notifications, push,
+                        settings, audit, email</pre>
+<p>O mesmo <code>app.js</code> roda localmente (<code>server.js</code>) e na Vercel (<code>api/index.js</code>), sem diferença de código entre os ambientes.</p>
+
+<h2>5.2 Pipeline de uma requisição</h2>
+<figure>
+<svg viewBox="0 0 680 150">
+  <g>
+    <rect class="box" x="4" y="40" width="88" height="60" rx="8"/><text class="t1" x="48" y="66" text-anchor="middle" style="font-size:11px">helmet</text><text class="t3" x="48" y="82" text-anchor="middle">cabeçalhos</text>
+    <rect class="box" x="114" y="40" width="88" height="60" rx="8"/><text class="t1" x="158" y="66" text-anchor="middle" style="font-size:11px">CORS</text><text class="t3" x="158" y="82" text-anchor="middle">CORS_ORIGIN</text>
+    <rect class="box" x="224" y="40" width="88" height="60" rx="8"/><text class="t1" x="268" y="66" text-anchor="middle" style="font-size:11px">JSON 32 kB</text><text class="t3" x="268" y="82" text-anchor="middle">limite de body</text>
+    <rect class="box-a" x="334" y="40" width="98" height="60" rx="8"/><text class="t1" x="383" y="62" text-anchor="middle" style="font-size:11px">Rate limit</text><text class="t3" x="383" y="78" text-anchor="middle">200 / 15 min</text><text class="t3" x="383" y="91" text-anchor="middle">auth: 15 / 15 min</text>
+    <rect class="box-p" x="454" y="40" width="98" height="60" rx="8"/><text class="t1" x="503" y="66" text-anchor="middle" style="font-size:11px">requireAuth</text><text class="t3" x="503" y="82" text-anchor="middle">getUser(JWT)</text>
+    <rect class="box-g" x="574" y="40" width="102" height="60" rx="8"/><text class="t1" x="625" y="62" text-anchor="middle" style="font-size:11px">Rota</text><text class="t3" x="625" y="78" text-anchor="middle">getAccess · regra</text><text class="t3" x="625" y="91" text-anchor="middle">audit_log</text>
+    <path class="ln" d="M92,70 L112,70"/><path class="ln" d="M202,70 L222,70"/><path class="ln" d="M312,70 L332,70"/><path class="ln" d="M432,70 L452,70"/><path class="ln" d="M552,70 L572,70"/>
+    <text class="lbl" x="383" y="125" text-anchor="middle">429 se exceder</text>
+    <text class="lbl" x="503" y="125" text-anchor="middle">401 se inválido</text>
+    <text class="lbl" x="625" y="125" text-anchor="middle">403/404/409</text>
+    <text class="t3" x="503" y="24" text-anchor="middle">exceto /api/auth e /api/health</text>
+  </g>
+</svg>
+<figcaption>Figura 2 — Middlewares aplicados em ordem a cada requisição.</figcaption>
+</figure>
+
+<h2>5.3 Controle de acesso a dívidas (<code>lib/access.js</code>)</h2>
+<p>O backend usa a <em>service role key</em>, que ignora RLS. Por isso a autorização de cada operação em dívidas é feita na aplicação:</p>
+<table>
+  <thead><tr><th style="width:32%">Função</th><th>Responsabilidade</th></tr></thead>
+  <tbody>
+    <tr><td><code>getAccess(debtId, userId)</code></td><td>Devolve <code>{ debt, isOwner }</code> se o usuário for o dono, tiver recebido a dívida (<code>debt_shares</code>) ou tiver recebido a pessoa titular (<code>person_shares</code>); senão, <code>null</code> (vira 404). Usada por todas as rotas <code>/api/debts/:id</code>.</td></tr>
+    <tr><td><code>receivedDebts(userId)</code></td><td>Dívidas recebidas (individuais e por pessoa), anotadas com <code>owner_email</code> e <code>shared_person</code>.</td></tr>
+    <tr><td><code>receivedPersonShares(userId)</code></td><td>Compartilhamentos por pessoa recebidos.</td></tr>
+  </tbody>
+</table>
+<p>As operações exclusivas do dono (excluir dívida, adicionar ou remover convidados) verificam <code>isOwner</code> e respondem 403 nos demais casos.</p>
+
+<h2>5.4 Auditoria</h2>
+<p>As rotas que alteram dados chamam um <code>log()</code> que grava em <code>audit_log</code> a ação (<code>CRIAR</code>, <code>EDITAR</code>, <code>PAGAR</code>, <code>EXCLUIR</code>, <code>COMPARTILHAR</code>, <code>SALARIO</code>, <code>RESERVA</code>), o autor (<code>user_id</code>, <code>actor_email</code>), uma descrição legível e os estados <code>old_value</code>/<code>new_value</code> em JSONB. <code>GET /api/audit</code> devolve as ações do usuário e as de terceiros nas dívidas a que ele tem acesso.</p>
+
+<h2>5.5 Notificações (<code>lib/notify.js</code>)</h2>
+<p>Ao compartilhar, <code>notify()</code> executa três canais independentes. A falha de um canal nunca derruba o compartilhamento:</p>
+<ol>
+  <li><strong>No app</strong>: insere em <code>notifications</code>; o sininho consulta a cada minuto.</li>
+  <li><strong>E-mail</strong>: via SMTP, com botão “Abrir o FinanceOS” (<code>APP_URL</code> ou origem da requisição). É ignorado sem <code>SMTP_USER</code>/<code>SMTP_PASS</code>.</li>
+  <li><strong>Push</strong>: envia a todas as inscrições do usuário (TTL 24 h); apaga inscrições expiradas (404/410). É ignorado sem chaves VAPID.</li>
+</ol>
+
+<!-- ================= 6 ================= -->
+<h1 class="chapter" id="c6"><span class="num">6</span>Modelo de dados</h1>
+<figure>
+<svg viewBox="0 0 680 420">
+  <!-- auth.users -->
+  <rect class="box-g" x="270" y="6" width="140" height="62" rx="8"/>
+  <text class="t1" x="340" y="28" text-anchor="middle">auth.users</text>
+  <text class="t3" x="340" y="44" text-anchor="middle">id · email</text>
+  <text class="t3" x="340" y="57" text-anchor="middle">(gerenciado pelo Supabase)</text>
+
+  <!-- debts -->
+  <rect class="box-p" x="240" y="150" width="200" height="118" rx="8"/>
+  <text class="t1" x="340" y="172" text-anchor="middle">debts</text>
+  <text class="t3" x="252" y="190">id · user_id → users</text>
+  <text class="t3" x="252" y="204">creditor · cat · for_ · note</text>
+  <text class="t3" x="252" y="218">monthly · ti · paid · rem · total</text>
+  <text class="t3" x="252" y="232">due · status · priority</text>
+  <text class="t3" x="252" y="246">updated_by_email · updated_at</text>
+  <text class="t3" x="252" y="260">created_at</text>
+
+  <!-- debt_payments -->
+  <rect class="box" x="6" y="300" width="190" height="90" rx="8"/>
+  <text class="t1" x="101" y="322" text-anchor="middle">debt_payments</text>
+  <text class="t3" x="18" y="340">debt_id → debts (cascade)</text>
+  <text class="t3" x="18" y="354">installment_number · amount</text>
+  <text class="t3" x="18" y="368">paid_at · paid_by_email</text>
+  <text class="t3" x="18" y="382">user_id (autor)</text>
+
+  <!-- debt_shares -->
+  <rect class="box" x="245" y="320" width="190" height="80" rx="8"/>
+  <text class="t1" x="340" y="342" text-anchor="middle">debt_shares</text>
+  <text class="t3" x="257" y="360">debt_id → debts (cascade)</text>
+  <text class="t3" x="257" y="374">owner_id · shared_with_id</text>
+  <text class="t3" x="257" y="388">UNIQUE(debt_id, shared_with_id)</text>
+
+  <!-- person_shares -->
+  <rect class="box" x="484" y="300" width="190" height="90" rx="8"/>
+  <text class="t1" x="579" y="322" text-anchor="middle">person_shares</text>
+  <text class="t3" x="496" y="340">owner_id · person_name (= for_)</text>
+  <text class="t3" x="496" y="354">shared_with_id / email</text>
+  <text class="t3" x="496" y="368">UNIQUE(owner, person,</text>
+  <text class="t3" x="496" y="382">shared_with)</text>
+
+  <!-- left column -->
+  <rect class="box" x="6" y="100" width="170" height="80" rx="8"/>
+  <text class="t1" x="91" y="122" text-anchor="middle">user_settings</text>
+  <text class="t3" x="18" y="140">user_id (PK) → users</text>
+  <text class="t3" x="18" y="154">salary · cash_balance</text>
+  <text class="t3" x="18" y="168">effective_date · updated_at</text>
+
+  <rect class="box" x="6" y="6" width="170" height="80" rx="8"/>
+  <text class="t1" x="91" y="28" text-anchor="middle">audit_log</text>
+  <text class="t3" x="18" y="46">user_id · actor_email · action</text>
+  <text class="t3" x="18" y="60">entity · entity_id · description</text>
+  <text class="t3" x="18" y="74">old_value · new_value (jsonb)</text>
+
+  <!-- right column -->
+  <rect class="box" x="504" y="6" width="170" height="80" rx="8"/>
+  <text class="t1" x="589" y="28" text-anchor="middle">notifications</text>
+  <text class="t3" x="516" y="46">user_id → users (cascade)</text>
+  <text class="t3" x="516" y="60">type · title · body · data</text>
+  <text class="t3" x="516" y="74">read_at · created_at</text>
+
+  <rect class="box" x="504" y="110" width="170" height="80" rx="8"/>
+  <text class="t1" x="589" y="132" text-anchor="middle">push_subscriptions</text>
+  <text class="t3" x="516" y="150">user_id → users (cascade)</text>
+  <text class="t3" x="516" y="164">endpoint (UNIQUE)</text>
+  <text class="t3" x="516" y="178">p256dh · auth · user_agent</text>
+
+  <!-- relations -->
+  <path class="ln" d="M340,148 L340,70"/>
+  <path class="ln" d="M240,250 L150,298"/>
+  <path class="ln" d="M340,318 L340,270"/>
+  <path class="ln-d" d="M484,330 L442,262"/>
+  <text class="lbl" x="452" y="292">via for_</text>
+  <path class="ln" d="M176,140 L268,50"/>
+  <path class="ln" d="M176,40 L268,36"/>
+  <path class="ln" d="M504,40 L412,36"/>
+  <path class="ln" d="M504,150 L412,56"/>
+</svg>
+<figcaption>Figura 3 — Entidades e relacionamentos. Setas apontam para a tabela referenciada; a linha tracejada indica a ligação lógica (não é chave estrangeira) entre <code>person_shares.person_name</code> e <code>debts.for_</code>.</figcaption>
+</figure>
+
+<p><strong>Índices principais</strong>: <code>debts(user_id)</code>, <code>debts(user_id, for_)</code>, <code>debt_payments(debt_id)</code>, <code>audit_log(user_id)</code>, <code>audit_log(created_at DESC)</code>, <code>audit_log(entity_id)</code>, <code>notifications(user_id, created_at DESC)</code>, <code>push_subscriptions(user_id)</code>.</p>
+
+<h2>6.1 Tabelas</h2>
+<table>
+  <thead><tr><th style="width:22%">Tabela</th><th>Conteúdo</th><th style="width:28%">Migração</th></tr></thead>
+  <tbody>
+    <tr><td><code>debts</code></td><td>Dívidas: credor, categoria, titular, parcela, parcelas totais/pagas/restantes, saldo, vencimento, status, prioridade, autor da última alteração.</td><td><code>schema.sql</code>, <code>migration_debt_shares.sql</code></td></tr>
+    <tr><td><code>debt_payments</code></td><td>Histórico imutável de cada parcela paga, com data e hora do servidor e quem pagou.</td><td><code>migration_debt_payments.sql</code></td></tr>
+    <tr><td><code>user_settings</code></td><td>Salário líquido, reserva e data de vigência (1:1 com o usuário).</td><td><code>migration_audit.sql</code>, <code>migration_effective_date.sql</code></td></tr>
+    <tr><td><code>audit_log</code></td><td>Trilha de auditoria com estados antes e depois.</td><td><code>migration_audit.sql</code></td></tr>
+    <tr><td><code>debt_shares</code></td><td>Compartilhamento de uma dívida com um usuário.</td><td><code>migration_debt_shares.sql</code></td></tr>
+    <tr><td><code>person_shares</code></td><td>Compartilhamento de todas as dívidas (atuais e futuras) de um titular.</td><td><code>migration_person_shares.sql</code></td></tr>
+    <tr><td><code>notifications</code></td><td>Notificações exibidas no sininho.</td><td><code>migration_notifications.sql</code></td></tr>
+    <tr><td><code>push_subscriptions</code></td><td>Aparelhos inscritos para Web Push.</td><td><code>migration_push.sql</code></td></tr>
+  </tbody>
+</table>
+
+<h2>6.2 Regras de domínio da dívida</h2>
+<pre>rem   = ti − paid                    parcelas restantes
+total = rem × monthly                saldo devedor
+status ∈ { active, urgent, overdue, negotiating, paused, paid }
+
+Pagamento (no servidor):  paid+1 · rem−1 · total−monthly
+                          rem = 0  →  status = paid  (vai para o Arquivo)</pre>
+
+<h2>6.3 Funções de banco</h2>
+<table>
+  <thead><tr><th style="width:38%">Função</th><th>Uso</th></tr></thead>
+  <tbody>
+    <tr><td><code>find_user_by_email(text)</code></td><td>Localiza um usuário em <code>auth.users</code> para compartilhar. <code>SECURITY DEFINER</code>, executável só pela <code>service_role</code>.</td></tr>
+    <tr><td><code>search_users_by_email(text, uuid)</code></td><td>Autocomplete: até 5 e-mails que começam com o texto, excluindo o próprio usuário. Mesma restrição.</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 7 ================= -->
+<h1 class="chapter" id="c7"><span class="num">7</span>Segurança</h1>
+<h2>7.1 Camadas de proteção</h2>
+<table>
+  <thead><tr><th style="width:22%">Camada</th><th>Mecanismo</th></tr></thead>
+  <tbody>
+    <tr><td>Transporte</td><td>HTTPS em todo o tráfego (Vercel e Supabase).</td></tr>
+    <tr><td>Autenticação</td><td>JWT emitido pelo Supabase Auth, validado a cada requisição por <code>supabase.auth.getUser(token)</code>.</td></tr>
+    <tr><td>Autorização</td><td>Filtro por <code>user_id</code> e <code>getAccess()</code> para dívidas compartilhadas; ações de dono checam <code>isOwner</code>.</td></tr>
+    <tr><td>Banco</td><td>RLS em todas as tabelas (<code>auth.uid() = user_id</code>), com leitura extra para convidados. <code>push_subscriptions</code> sem políticas: só a <code>service_role</code> acessa.</td></tr>
+    <tr><td>Segredos</td><td><code>SUPABASE_SERVICE_ROLE_KEY</code>, <code>SMTP_PASS</code> e <code>VAPID_PRIVATE_KEY</code> existem apenas no backend.</td></tr>
+    <tr><td>Abuso</td><td>Rate limit geral (200/15 min por IP) e de login (15/15 min); body JSON limitado a 32 kB; validação de UUID nos parâmetros.</td></tr>
+    <tr><td>Cabeçalhos</td><td><code>helmet</code> (CSP padrão, <code>X-Content-Type-Options</code> etc.), <code>x-powered-by</code> desativado, CORS restrito a uma origem e aos métodos usados.</td></tr>
+    <tr><td>Privacidade</td><td>O erro de cadastro não repassa a mensagem do provedor, o que evita enumerar e-mails cadastrados. O autocomplete exige 3 ou mais caracteres e devolve no máximo 5 resultados.</td></tr>
+    <tr><td>Concorrência</td><td>O pagamento usa atualização condicional (<code>WHERE paid = &lt;valor lido&gt;</code>). Pagamentos simultâneos da mesma parcela resultam em 409.</td></tr>
+    <tr><td>E-mail</td><td>Conteúdo dinâmico escapado (<code>esc()</code>) antes de ir para o HTML.</td></tr>
+  </tbody>
+</table>
+
+<h2>7.2 Armazenamento no navegador</h2>
+<table>
+  <thead><tr><th>Chave</th><th>Local</th><th>Conteúdo</th></tr></thead>
+  <tbody>
+    <tr><td><code>fos-token</code>, <code>fos-email</code></td><td>sessionStorage (aba) + localStorage (último login)</td><td>JWT e e-mail da sessão</td></tr>
+    <tr><td><code>fos-dark</code></td><td>localStorage</td><td>Preferência de tema</td></tr>
+    <tr><td><code>fos-cats</code>, <code>fos-fors</code></td><td>localStorage</td><td>Categorias e titulares personalizados</td></tr>
+    <tr><td><code>fos-install-dismissed</code></td><td>localStorage</td><td>Aviso de instalação fechado</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 8 ================= -->
+<h1 class="chapter" id="c8"><span class="num">8</span>Fluxos principais</h1>
+<h2>8.1 Login e requisição autenticada</h2>
+<figure>
+<svg viewBox="0 0 680 260">
+  <rect class="box-p" x="20" y="6" width="120" height="32" rx="6"/><text class="t1" x="80" y="27" text-anchor="middle" style="font-size:11px">Frontend</text>
+  <rect class="box-p" x="280" y="6" width="120" height="32" rx="6"/><text class="t1" x="340" y="27" text-anchor="middle" style="font-size:11px">API</text>
+  <rect class="box-g" x="540" y="6" width="120" height="32" rx="6"/><text class="t1" x="600" y="27" text-anchor="middle" style="font-size:11px">Supabase</text>
+  <line class="life" x1="80" y1="38" x2="80" y2="255"/><line class="life" x1="340" y1="38" x2="340" y2="255"/><line class="life" x1="600" y1="38" x2="600" y2="255"/>
+  <path class="ln" d="M80,62 L336,62"/><text class="lbl" x="90" y="57">POST /api/auth/login {email, senha}</text>
+  <path class="ln" d="M340,88 L596,88"/><text class="lbl" x="350" y="83">signInWithPassword()</text>
+  <path class="ln-d" d="M600,112 L344,112"/><text class="lbl" x="420" y="107">session.access_token</text>
+  <path class="ln-d" d="M340,136 L84,136"/><text class="lbl" x="150" y="131">{ token, user } → sessionStorage</text>
+  <path class="ln" d="M80,172 L336,172"/><text class="lbl" x="90" y="167">GET /api/debts · Bearer token</text>
+  <path class="ln" d="M340,198 L596,198"/><text class="lbl" x="350" y="193">auth.getUser(token) · select debts</text>
+  <path class="ln-d" d="M340,236 L84,236"/><text class="lbl" x="110" y="231">próprias + compartilhadas (JSON)</text>
+</svg>
+<figcaption>Figura 4 — Autenticação. Um 401 em qualquer chamada encerra a sessão da aba.</figcaption>
+</figure>
+
+<h2>8.2 Pagamento de parcela</h2>
+<figure>
+<svg viewBox="0 0 680 250">
+  <rect class="box-p" x="20" y="6" width="120" height="32" rx="6"/><text class="t1" x="80" y="27" text-anchor="middle" style="font-size:11px">Frontend</text>
+  <rect class="box-p" x="280" y="6" width="120" height="32" rx="6"/><text class="t1" x="340" y="27" text-anchor="middle" style="font-size:11px">API</text>
+  <rect class="box-g" x="540" y="6" width="120" height="32" rx="6"/><text class="t1" x="600" y="27" text-anchor="middle" style="font-size:11px">PostgreSQL</text>
+  <line class="life" x1="80" y1="38" x2="80" y2="245"/><line class="life" x1="340" y1="38" x2="340" y2="245"/><line class="life" x1="600" y1="38" x2="600" y2="245"/>
+  <path class="ln" d="M80,62 L336,62"/><text class="lbl" x="90" y="57">POST /api/debts/:id/pay</text>
+  <path class="ln" d="M340,86 L596,86"/><text class="lbl" x="350" y="81">getAccess(): dono ou convidado</text>
+  <path class="ln" d="M340,116 L596,116"/><text class="lbl" x="350" y="105">UPDATE debts SET paid+1, rem−1…</text><text class="lbl" x="350" y="128">WHERE id AND paid = lido</text>
+  <path class="ln-d" d="M600,142 L344,142"/><text class="lbl" x="400" y="156">0 linhas → 409 conflito</text>
+  <path class="ln" d="M340,176 L596,176"/><text class="lbl" x="350" y="171">INSERT debt_payments (paid_at)</text>
+  <path class="ln" d="M340,202 L596,202"/><text class="lbl" x="350" y="197">INSERT audit_log (PAGAR)</text>
+  <path class="ln-d" d="M340,232 L84,232"/><text class="lbl" x="110" y="227">{ debt, payment }</text>
+</svg>
+<figcaption>Figura 5 — O cálculo é feito no servidor; a condição em <code>paid</code> impede pagar a mesma parcela duas vezes.</figcaption>
+</figure>
+
+<h2>8.3 Compartilhamento e notificação</h2>
+<figure>
+<svg viewBox="0 0 680 236">
+  <rect class="box-p" x="10" y="6" width="110" height="32" rx="6"/><text class="t1" x="65" y="27" text-anchor="middle" style="font-size:11px">Dono</text>
+  <rect class="box-p" x="200" y="6" width="110" height="32" rx="6"/><text class="t1" x="255" y="27" text-anchor="middle" style="font-size:11px">API</text>
+  <rect class="box-g" x="390" y="6" width="110" height="32" rx="6"/><text class="t1" x="445" y="27" text-anchor="middle" style="font-size:11px">PostgreSQL</text>
+  <rect class="box-a" x="560" y="6" width="110" height="32" rx="6"/><text class="t1" x="615" y="27" text-anchor="middle" style="font-size:11px">Convidado</text>
+  <line class="life" x1="65" y1="38" x2="65" y2="232"/><line class="life" x1="255" y1="38" x2="255" y2="232"/><line class="life" x1="445" y1="38" x2="445" y2="232"/><line class="life" x1="615" y1="38" x2="615" y2="232"/>
+  <path class="ln" d="M65,60 L251,60"/><text class="lbl" x="72" y="55">POST /shares/people</text>
+  <path class="ln" d="M255,84 L441,84"/><text class="lbl" x="262" y="79">find_user_by_email()</text>
+  <path class="ln" d="M255,108 L441,108"/><text class="lbl" x="262" y="103">INSERT person_shares</text>
+  <path class="ln" d="M255,132 L441,132"/><text class="lbl" x="262" y="127">INSERT audit_log</text>
+  <path class="ln" d="M255,158 L441,158"/><text class="lbl" x="262" y="153">notify(): INSERT notifications</text>
+  <path class="ln-d" d="M255,184 L611,184"/><text class="lbl" x="262" y="179">e-mail (SMTP) + Web Push</text>
+  <path class="ln-d" d="M255,214 L69,214"/><text class="lbl" x="90" y="209">201 { debts: n }</text>
+  <text class="lbl" x="525" y="210">abre ?tela=dividas&amp;pessoa=…</text>
+</svg>
+<figcaption>Figura 6 — Compartilhamento por pessoa. Dívidas criadas depois para o mesmo titular já nascem compartilhadas.</figcaption>
+</figure>
+
+<!-- ================= 9 ================= -->
+<h1 class="chapter" id="c9"><span class="num">9</span>Referência da API</h1>
+<p>Base <code>/api</code>. Todas as rotas exigem <code>Authorization: Bearer &lt;JWT&gt;</code>, exceto <code>/auth/*</code> e <code>/health</code>. Respostas em JSON; erros no formato <code>{ "error": "mensagem" }</code>.</p>
+<table class="long">
+  <thead><tr><th style="width:11%">Método</th><th style="width:36%">Rota</th><th>Descrição</th></tr></thead>
+  <tbody>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/auth/register</code></td><td>Cria usuário e devolve token.</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/auth/login</code></td><td>Autentica e devolve token.</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/debts</code></td><td>Dívidas próprias e recebidas, com metadados de compartilhamento.</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/debts</code></td><td>Cria dívida (herda compartilhamento por pessoa).</td></tr>
+    <tr><td><span class="method m-put">PUT</span></td><td><code>/debts/:id</code></td><td>Atualiza dívida (dono ou convidado).</td></tr>
+    <tr><td><span class="method m-del">DELETE</span></td><td><code>/debts/:id</code></td><td>Exclui dívida (somente dono).</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/debts/:id/pay</code></td><td>Paga a próxima parcela; 409 em conflito.</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/debts/:id/payments</code></td><td>Histórico de parcelas pagas.</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/debts/:id/shares</code></td><td>Quem tem acesso à dívida.</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/debts/:id/share</code></td><td>Compartilha a dívida por e-mail (dono).</td></tr>
+    <tr><td><span class="method m-del">DELETE</span></td><td><code>/debts/:id/share/:userId</code></td><td>Remove acesso (dono) ou sai (convidado).</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/shares/users?q=</code></td><td>Autocomplete de e-mails (3+ caracteres, até 5).</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/shares/people?person=</code></td><td>Convidados de um titular.</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/shares/people</code></td><td>Compartilha todas as dívidas de um titular.</td></tr>
+    <tr><td><span class="method m-del">DELETE</span></td><td><code>/shares/people</code></td><td>Remove compartilhamento por pessoa ou sai.</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/notifications</code></td><td>Últimas 30 e total de não lidas.</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/notifications/read</code></td><td>Marca como lidas (ids ou todas).</td></tr>
+    <tr><td><span class="method m-del">DELETE</span></td><td><code>/notifications</code></td><td>Limpa todas.</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/push/key</code></td><td>Chave pública VAPID (503 sem configuração).</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/push/subscribe</code></td><td>Registra o aparelho (upsert por endpoint).</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/push/unsubscribe</code></td><td>Remove o aparelho.</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/settings</code></td><td>Salário, reserva e vigência.</td></tr>
+    <tr><td><span class="method m-put">PUT</span></td><td><code>/settings</code></td><td>Atualiza (upsert) e audita.</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/audit?limit=</code></td><td>Trilha de auditoria (máx. 500).</td></tr>
+    <tr><td><span class="method m-post">POST</span></td><td><code>/email/send-report</code></td><td>Envia resumo + Excel anexo (503 sem SMTP).</td></tr>
+    <tr><td><span class="method m-get">GET</span></td><td><code>/health</code></td><td>Verificação de saúde: <code>{ ok: true }</code>.</td></tr>
+  </tbody>
+</table>
+<h3>Códigos de status usados</h3>
+<p><code>200/201</code> sucesso · <code>400</code> entrada inválida · <code>401</code> token ausente, inválido ou expirado · <code>403</code> ação exclusiva do dono · <code>404</code> inexistente ou sem acesso · <code>409</code> conflito (pagamento simultâneo, compartilhamento duplicado) · <code>429</code> limite de requisições · <code>500</code> erro interno · <code>503</code> serviço opcional não configurado.</p>
+
+<!-- ================= 10 ================= -->
+<h1 class="chapter" id="c10"><span class="num">10</span>Implantação e configuração</h1>
+<h2>10.1 Vercel: projeto único</h2>
+<pre>{
+  "builds": [
+    { "src": "backend/api/index.js",  "use": "@vercel/node" },
+    { "src": "frontend/package.json", "use": "@vercel/static-build",
+      "config": { "distDir": "dist" } }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/backend/api/index.js" },
+    { "src": "/(.*)",     "dest": "/frontend/$1" }
+  ]
+}</pre>
+<p>Frontend e API ficam no mesmo domínio (same-origin). Por isso <code>VITE_API_URL</code> pode ficar vazio e o cliente usa <code>/api</code>. Em desenvolvimento, o Vite faz proxy de <code>/api</code> para <code>localhost:3001</code>.</p>
+
+<h2>10.2 Variáveis de ambiente do backend</h2>
+<table>
+  <thead><tr><th style="width:30%">Variável</th><th class="c" style="width:12%">Obrigatória</th><th>Finalidade</th></tr></thead>
+  <tbody>
+    <tr><td><code>SUPABASE_URL</code></td><td class="c">Sim</td><td>URL do projeto Supabase.</td></tr>
+    <tr><td><code>SUPABASE_SERVICE_ROLE_KEY</code></td><td class="c">Sim</td><td>Chave de serviço. <strong>Secreta</strong>, nunca no frontend.</td></tr>
+    <tr><td><code>CORS_ORIGIN</code></td><td class="c">Sim</td><td>Origem do frontend permitida.</td></tr>
+    <tr><td><code>PORT</code></td><td class="c">Local</td><td>Porta do servidor local (padrão 3001).</td></tr>
+    <tr><td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_SECURE</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code></td><td class="c">Não</td><td>E-mail de compartilhamento e envio de relatório. Sem elas, os e-mails ficam desativados.</td></tr>
+    <tr><td><code>APP_URL</code></td><td class="c">Não</td><td>Link do botão nos e-mails.</td></tr>
+    <tr><td><code>VAPID_PUBLIC_KEY</code>, <code>VAPID_PRIVATE_KEY</code>, <code>VAPID_SUBJECT</code></td><td class="c">Não</td><td>Web Push. Gerar com <code>npx web-push generate-vapid-keys</code>.</td></tr>
+  </tbody>
+</table>
+
+<div class="avoid">
+<h2>10.3 Banco de dados: ordem das migrações</h2>
+<ol>
+  <li><code>schema.sql</code></li>
+  <li><code>migration_audit.sql</code></li>
+  <li><code>migration_effective_date.sql</code></li>
+  <li><code>migration_debt_payments.sql</code></li>
+  <li><code>migration_debt_shares.sql</code></li>
+  <li><code>migration_person_shares.sql</code></li>
+  <li><code>migration_notifications.sql</code></li>
+  <li><code>migration_push.sql</code></li>
+</ol>
+<p class="small muted">As migrações são aplicadas manualmente no SQL Editor do Supabase.</p>
+</div>
+
+<h2>10.4 Execução local</h2>
+<pre>cd backend  &amp;&amp; npm install &amp;&amp; npm run dev     # http://localhost:3001  (node --watch)
+cd frontend &amp;&amp; npm install &amp;&amp; npm run dev     # http://localhost:5173  (proxy /api)
+npm run build                                  # frontend → dist/ + version.json</pre>
+
+<!-- ================= 11 ================= -->
+<h1 class="chapter" id="c11"><span class="num">11</span>Decisões de arquitetura</h1>
+<table>
+  <thead><tr><th style="width:26%">Decisão</th><th>Motivo</th><th style="width:30%">Consequência</th></tr></thead>
+  <tbody>
+    <tr><td>API própria em vez de acesso direto do frontend ao Supabase</td><td>Concentrar regras sensíveis (pagamento, permissões de compartilhamento, auditoria, notificações) em um só lugar.</td><td>A autorização depende do código da API, já que a service role ignora RLS.</td></tr>
+    <tr><td>Express como função serverless única</td><td>Mesmo código local e em produção; sem servidor para manter.</td><td>Arranque a frio ocasional; estado em memória (rate limit) é por instância.</td></tr>
+    <tr><td>Monorepo com um projeto Vercel</td><td>Um domínio, sem CORS em produção e deploy atômico.</td><td>Frontend e backend são publicados juntos.</td></tr>
+    <tr><td>Análises calculadas no cliente</td><td>Respostas instantâneas e menos chamadas; os dados já estão carregados.</td><td>As regras de score e projeção vivem no frontend.</td></tr>
+    <tr><td>Sem roteador e sem gerenciador de estado</td><td>App de porte médio; menos dependências.</td><td><code>App.jsx</code> concentra estado; links profundos por query string.</td></tr>
+    <tr><td>Compartilhamento por pessoa (<code>for_</code>)</td><td>Refletir o uso real (dívidas de um familiar inteiro).</td><td>Ligação lógica por texto; renomear o titular muda o escopo do compartilhamento.</td></tr>
+    <tr><td>Auditoria na aplicação</td><td>Descrições legíveis e autor com e-mail.</td><td>Alterações feitas direto no banco não são auditadas.</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 12 ================= -->
+<h1 class="chapter" id="c12"><span class="num">12</span>Riscos, limitações e próximos passos</h1>
+<table>
+  <thead><tr><th style="width:30%">Ponto</th><th>Situação atual</th><th style="width:30%">Recomendação</th></tr></thead>
+  <tbody>
+    <tr><td>Pagamento sem transação</td><td>A atualização da dívida, o histórico e a auditoria são três comandos separados. Se o segundo falhar, a dívida já foi atualizada.</td><td>Mover para uma função PostgreSQL (RPC) transacional.</td></tr>
+    <tr><td>Recuperação de senha</td><td>O link “Esqueci minha senha” existe na tela, mas não tem ação.</td><td>Implementar com <code>resetPasswordForEmail</code> do Supabase.</td></tr>
+    <tr><td>Testes automatizados</td><td>O repositório não tem testes.</td><td>Começar pelas rotas de pagamento, permissões e <code>getAccess</code>.</td></tr>
+    <tr><td>Rate limit em memória</td><td>Em serverless, cada instância conta separadamente.</td><td>Usar armazenamento compartilhado (ex.: Redis) se houver abuso.</td></tr>
+    <tr><td>Token no Web Storage</td><td>JWT em <code>sessionStorage</code>/<code>localStorage</code> fica exposto em caso de XSS.</td><td>Manter CSP estrita; avaliar cookie <code>HttpOnly</code>.</td></tr>
+    <tr><td>Migrações manuais</td><td>Scripts aplicados à mão, sem controle de versão do schema.</td><td>Adotar Supabase CLI (<code>supabase db push</code>).</td></tr>
+    <tr><td>Observabilidade</td><td>Somente logs da Vercel.</td><td>Monitorar erros e alertar sobre 5xx.</td></tr>
+  </tbody>
+</table>
+
+<div class="end">FinanceOS · Arquitetura do Sistema · Versão 1.0 · dezembro de 2026</div>
+</div>
+</body>
+</html>

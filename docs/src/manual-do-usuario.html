@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>FinanceOS — Manual do Usuário</title>
+<link rel="stylesheet" href="estilo.css">
+<style>@page { @top-right { content: "Manual do Usuário"; font: 8pt "Segoe UI", Arial, sans-serif; color: #94A3B8; } } @page cover { @top-right { content: none; } }</style>
+</head>
+<body>
+
+<!-- ================= CAPA ================= -->
+<section class="cover">
+  <div class="brand">
+    <svg viewBox="0 0 128 128"><rect width="128" height="128" rx="26" fill="rgba(255,255,255,.16)"/><rect x="22" y="84" width="14" height="22" rx="3" fill="#fff" opacity=".55"/><rect x="42" y="66" width="14" height="40" rx="3" fill="#fff" opacity=".7"/><rect x="62" y="50" width="14" height="56" rx="3" fill="#fff" opacity=".85"/><polyline points="29,78 49,60 69,46 95,26" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="80,22 95,26 91,41" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    FinanceOS
+  </div>
+  <div class="kicker">Documentação do sistema</div>
+  <h1>Manual do<br>Usuário</h1>
+  <p class="lead">Guia completo para organizar, pagar, planejar e compartilhar suas dívidas no FinanceOS, no computador e no celular.</p>
+  <div class="meta">
+    <div>Versão<b>1.0</b></div>
+    <div>Data<b>07/12/2026</b></div>
+    <div>Público<b>Usuários do sistema</b></div>
+  </div>
+</section>
+
+<div class="page-wrap">
+
+<!-- ================= SUMÁRIO ================= -->
+<section class="front">
+  <h2 class="front-title">Sumário</h2>
+  <ol class="toc">
+    <li><span class="n">1</span><a href="#c1">Introdução</a></li>
+    <li><span class="n">2</span><a href="#c2">Primeiros passos</a></li>
+    <li><span class="n">3</span><a href="#c3">Salário e reserva</a></li>
+    <li><span class="n">4</span><a href="#c4">Dashboard</a></li>
+    <li><span class="n">5</span><a href="#c5">Dívidas</a></li>
+    <li><span class="n">6</span><a href="#c6">Compartilhamento</a></li>
+    <li><span class="n">7</span><a href="#c7">Notificações e avisos no celular</a></li>
+    <li><span class="n">8</span><a href="#c8">Planejamento</a></li>
+    <li><span class="n">9</span><a href="#c9">Inteligência financeira</a></li>
+    <li><span class="n">10</span><a href="#c10">Assistente financeiro</a></li>
+    <li><span class="n">11</span><a href="#c11">Relatórios</a></li>
+    <li><span class="n">12</span><a href="#c12">Arquivo</a></li>
+    <li><span class="n">13</span><a href="#c13">Auditoria</a></li>
+    <li><span class="n">14</span><a href="#c14">Perguntas frequentes e solução de problemas</a></li>
+    <li><span class="n">15</span><a href="#c15">Glossário</a></li>
+  </ol>
+
+  <h2 style="margin-top:8mm">Sobre este manual</h2>
+  <p>Este manual explica como usar cada tela do FinanceOS. Ele foi escrito para quem usa o sistema no dia a dia e não exige conhecimento técnico. A parte técnica (componentes, banco de dados, API e implantação) está no documento <strong>Arquitetura do Sistema</strong>.</p>
+  <table>
+    <thead><tr><th>Convenção</th><th>Significado</th></tr></thead>
+    <tbody>
+      <tr><td><span class="ui">Texto em destaque</span></td><td>Nome de botão, menu ou campo exatamente como aparece na tela</td></tr>
+      <tr><td><span class="kbd">Esc</span></td><td>Tecla do teclado</td></tr>
+      <tr><td><span class="badge b-blue">Ativa</span></td><td>Situação (status) de uma dívida</td></tr>
+      <tr><td>Quadros coloridos</td><td>Verde: dica · amarelo: atenção · vermelho: ação que não pode ser desfeita</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================= 1 ================= -->
+<h1 class="chapter" id="c1"><span class="num">1</span>Introdução</h1>
+<p class="intro">O FinanceOS reúne todas as suas dívidas em um só lugar. Com ele você vê quanto deve, quanto paga por mês, quanto da sua renda está comprometida e qual é o melhor caminho para quitar tudo.</p>
+
+<h2>O que você pode fazer</h2>
+<div class="grid2">
+  <div class="card"><h4><span class="ico">▤</span>Organizar dívidas</h4><p>Cadastre cada dívida com credor, parcela, vencimento, prioridade e para quem ela é.</p></div>
+  <div class="card"><h4><span class="ico">✓</span>Registrar pagamentos</h4><p>Marque cada parcela paga. O sistema guarda data e hora de cada pagamento.</p></div>
+  <div class="card"><h4><span class="ico">↗</span>Planejar a quitação</h4><p>Simule as estratégias Bola de neve e Avalanche e veja a projeção de 12 meses.</p></div>
+  <div class="card"><h4><span class="ico">!</span>Receber alertas</h4><p>Score de risco, alertas de atraso e recomendações de acordo com a sua situação.</p></div>
+  <div class="card"><h4><span class="ico">👥</span>Compartilhar</h4><p>Divida o controle de uma dívida, ou de todas as dívidas de uma pessoa, com outro usuário.</p></div>
+  <div class="card"><h4><span class="ico">⎙</span>Gerar relatórios</h4><p>Exporte em PDF ou Excel, ou envie o relatório por e-mail.</p></div>
+</div>
+
+<h2>Mapa das telas</h2>
+<table>
+  <thead><tr><th style="width:28%">Tela</th><th>Para que serve</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Dashboard</strong></td><td>Resumo da sua situação: totais, comprometimento da renda, próximo vencimento e gráficos.</td></tr>
+    <tr><td><strong>Dívidas</strong></td><td>Cadastro e acompanhamento das dívidas em aberto. É aqui que você paga parcelas e compartilha.</td></tr>
+    <tr><td><strong>Planejamento</strong></td><td>Simulador de quitação com projeção do saldo devedor.</td></tr>
+    <tr><td><strong>Inteligência</strong></td><td>Score de risco, alertas e recomendações.</td></tr>
+    <tr><td><strong>Relatórios</strong></td><td>Gráficos do histórico e exportação em PDF, Excel ou e-mail.</td></tr>
+    <tr><td><strong>Arquivo</strong></td><td>Dívidas já quitadas, para consulta.</td></tr>
+    <tr><td><strong>Auditoria</strong></td><td>Histórico de tudo que foi criado, alterado, pago ou excluído, e por quem.</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 2 ================= -->
+<h1 class="chapter" id="c2"><span class="num">2</span>Primeiros passos</h1>
+
+<h2>2.1 Criar uma conta</h2>
+<ol class="steps">
+  <li>Abra o endereço do FinanceOS no navegador.</li>
+  <li>Na tela de entrada, escolha a opção de <span class="ui">cadastro</span>.</li>
+  <li>Preencha <span class="ui">Nome completo</span>, <span class="ui">E-mail</span> e <span class="ui">Senha</span>.</li>
+  <li>Confirme. Você entra no sistema automaticamente.</li>
+</ol>
+<div class="callout"><span class="t">Importante</span><p>Use um e-mail real. É por ele que outras pessoas encontram você para compartilhar dívidas, e é para ele que chegam os avisos de compartilhamento.</p></div>
+
+<h2>2.2 Entrar no sistema</h2>
+<p>Informe <span class="ui">E-mail</span> e <span class="ui">Senha</span> e confirme (ou tecle <span class="kbd">Enter</span>). O ícone de olho no campo de senha mostra ou esconde o que foi digitado.</p>
+<div class="callout warn"><span class="t">Atenção</span><p>Por segurança, depois de 15 tentativas de login em 15 minutos o sistema pede para aguardar antes de tentar de novo.</p></div>
+<p><strong>Várias contas ao mesmo tempo.</strong> Cada aba do navegador guarda o próprio login. Você pode, por exemplo, ter uma aba com a sua conta e outra com a conta de um familiar. Sair em uma aba não desconecta as outras.</p>
+
+<h2>2.3 Instalar no celular</h2>
+<p>O FinanceOS pode ser instalado como aplicativo, com ícone na tela inicial e abertura em tela cheia, sem passar por loja de aplicativos.</p>
+<div class="grid2">
+  <div class="card"><h4><span class="ico">A</span>Android (Chrome)</h4><p>Toque no botão 📲 do cabeçalho, ou no aviso <em>Instale o FinanceOS</em> no topo do Dashboard, e confirme a instalação.</p></div>
+  <div class="card"><h4><span class="ico"></span>iPhone (Safari)</h4><p>Toque em <span class="ui">Compartilhar</span> (quadrado com seta) e depois em <span class="ui">Adicionar à Tela de Início</span>. O botão 📲 mostra esse passo a passo.</p></div>
+</div>
+<div class="callout tip"><span class="t">Atualizações</span><p>O aplicativo se atualiza sozinho. A nova versão é baixada em segundo plano e aplicada quando você volta ao app. Não é preciso reinstalar.</p></div>
+
+<h2>2.4 Navegação</h2>
+<table>
+  <thead><tr><th style="width:24%">Elemento</th><th>Computador</th><th>Celular</th></tr></thead>
+  <tbody>
+    <tr><td>Menu</td><td>Barra lateral à esquerda com todas as telas</td><td>Barra inferior com <span class="ui">Início</span>, <span class="ui">Dívidas</span>, <span class="ui">Planejar</span>, <span class="ui">Arquivo</span> e <span class="ui">Mais</span> (abre o menu completo)</td></tr>
+    <tr><td>Cabeçalho</td><td colspan="2">Salário atual (toque para editar), sininho de notificações 🔔, botão de instalação 📲 e troca de tema ☀/☾</td></tr>
+    <tr><td>Assistente</td><td colspan="2">Botão flutuante no canto inferior direito (ver capítulo 10)</td></tr>
+    <tr><td>Janelas</td><td>Fecham com <span class="kbd">Esc</span> ou clique fora</td><td>Abrem como uma folha presa à parte de baixo da tela</td></tr>
+  </tbody>
+</table>
+
+<h2>2.5 Tema claro e escuro</h2>
+<p>Toque no ícone de sol ☀ (ou de lua ☾) no cabeçalho para alternar entre os temas. A escolha fica salva no aparelho.</p>
+<h2>2.6 Sair</h2>
+<p>Use o botão de sair no rodapé do menu lateral. Ele desconecta apenas a aba atual.</p>
+
+<!-- ================= 3 ================= -->
+<h1 class="chapter" id="c3"><span class="num">3</span>Salário e reserva</h1>
+<p class="intro">O salário é a base de todos os cálculos de comprometimento de renda, do score de risco e das recomendações. Configure-o logo no primeiro acesso.</p>
+<ol class="steps">
+  <li>Toque no valor do salário no cabeçalho (ou em <span class="ui">Configurar salário</span>, na tela Inteligência).</li>
+  <li>Preencha <span class="ui">Salário mensal líquido (R$)</span>, ou seja, o valor que cai na conta depois dos descontos.</li>
+  <li>Preencha <span class="ui">Valor em caixa / reserva (R$)</span>, o dinheiro guardado para emergências.</li>
+  <li>Informe a <span class="ui">Data de vigência</span>, a partir de quando esse salário vale.</li>
+  <li>Confira o <span class="ui">Resumo</span> e salve.</li>
+</ol>
+<div class="callout"><span class="t">Bom saber</span><p>Cada alteração de salário ou de reserva fica registrada na Auditoria com o valor anterior e o novo.</p></div>
+
+<!-- ================= 4 ================= -->
+<h1 class="chapter" id="c4"><span class="num">4</span>Dashboard</h1>
+<p class="intro">A tela inicial mostra, em segundos, como está a sua vida financeira.</p>
+<h2>Indicadores</h2>
+<table>
+  <thead><tr><th style="width:28%">Indicador</th><th>O que mostra</th></tr></thead>
+  <tbody>
+    <tr><td>Salário mensal</td><td>O salário líquido configurado.</td></tr>
+    <tr><td>Total em dívidas</td><td>Soma do que ainda falta pagar e, se houver, quanto está em atraso.</td></tr>
+    <tr><td>Comprometimento</td><td>Percentual do salário usado para pagar parcelas.</td></tr>
+    <tr><td>Próx. vencimento</td><td>O dia e o credor da próxima parcela a vencer.</td></tr>
+    <tr><td>Liberam em breve</td><td>Quanto da renda será liberado pelas dívidas que estão terminando.</td></tr>
+    <tr><td>Em negociação</td><td>Quantos credores estão com a dívida em negociação.</td></tr>
+  </tbody>
+</table>
+<h2>Gráficos</h2>
+<ul>
+  <li><strong>Evolução da dívida</strong>: como o saldo devedor cai nos próximos 12 meses se os pagamentos seguirem em dia.</li>
+  <li><strong>Parcelas por categoria</strong>: quanto você paga por mês em cada categoria (Moradia, Empréstimo, Saúde…), com valor e percentual.</li>
+</ul>
+<p>Se houver dívidas <span class="badge b-red">Urgente</span> ou <span class="badge b-red">Atrasada</span>, um aviso aparece no topo da tela.</p>
+
+<!-- ================= 5 ================= -->
+<h1 class="chapter" id="c5"><span class="num">5</span>Dívidas</h1>
+<p class="intro">É a tela principal do dia a dia. Ela mostra apenas as dívidas em aberto. Assim que uma dívida é quitada, ela sai daqui e vai para o <strong>Arquivo</strong>.</p>
+
+<h2>5.1 Cadastrar uma dívida</h2>
+<ol class="steps">
+  <li>Toque em <span class="ui">Adicionar dívida</span> (no celular, <span class="ui">+ Nova</span>).</li>
+  <li>Preencha os campos (tabela abaixo). O quadro de prévia mostra o progresso e o valor restante enquanto você digita.</li>
+  <li>Salve. A dívida aparece na lista.</li>
+</ol>
+<table>
+  <thead><tr><th style="width:30%">Campo</th><th class="c" style="width:12%">Obrigatório</th><th>Como preencher</th></tr></thead>
+  <tbody>
+    <tr><td>Nome do credor / dívida</td><td class="c">Sim</td><td>Quem você deve. Ex.: <em>Banco Inter</em>, <em>Renner</em>.</td></tr>
+    <tr><td>Categoria</td><td class="c">—</td><td>Moradia, Empréstimo, Vestuário, Família, Transporte, Comunicação, Saúde, Acessórios, Presentes, Outros. Você pode criar novas.</td></tr>
+    <tr><td>Para quem</td><td class="c">—</td><td>De quem é a dívida: <em>Minha</em> ou o nome de outra pessoa. Você pode criar novos nomes.</td></tr>
+    <tr><td>Valor da parcela (R$)</td><td class="c">Sim</td><td>Valor de cada parcela mensal.</td></tr>
+    <tr><td>Total de parcelas</td><td class="c">Sim</td><td>Quantas parcelas foram contratadas.</td></tr>
+    <tr><td>Já pagas</td><td class="c">—</td><td>Quantas parcelas já foram pagas antes do cadastro.</td></tr>
+    <tr><td>Dia de vencimento</td><td class="c">—</td><td>Dia do mês (1 a 31).</td></tr>
+    <tr><td>Status</td><td class="c">—</td><td>Ativa, Negociando, Pausada ou Atrasada (ver seção 5.2).</td></tr>
+    <tr><td>Prioridade</td><td class="c">—</td><td>Alta, Média ou Baixa.</td></tr>
+    <tr><td>Observação</td><td class="c">—</td><td>Taxa de juros, motivo, número do contrato etc.</td></tr>
+  </tbody>
+</table>
+<p>O sistema calcula sozinho as <strong>parcelas restantes</strong> (total − pagas) e o <strong>valor restante</strong> (restantes × valor da parcela).</p>
+
+<h2>5.2 Situações de uma dívida</h2>
+<table>
+  <thead><tr><th style="width:22%">Situação</th><th>Quando usar</th></tr></thead>
+  <tbody>
+    <tr><td><span class="badge b-blue">Ativa</span></td><td>Pagamento em dia, seguindo normalmente.</td></tr>
+    <tr><td><span class="badge b-red">Urgente</span></td><td>Precisa de atenção imediata.</td></tr>
+    <tr><td><span class="badge b-red">Atrasada</span></td><td>Há parcela vencida e não paga.</td></tr>
+    <tr><td><span class="badge b-amber">Negociando</span></td><td>Em renegociação com o credor.</td></tr>
+    <tr><td><span class="badge b-violet">Pausada</span></td><td>Pagamentos suspensos temporariamente (não entra nos alertas).</td></tr>
+    <tr><td><span class="badge b-green">Quitada</span></td><td>Totalmente paga. Vai para o Arquivo.</td></tr>
+  </tbody>
+</table>
+
+<h2>5.3 Ações em cada dívida</h2>
+<table>
+  <thead><tr><th style="width:24%">Botão</th><th>O que faz</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ui">Pagar parcela</span></td><td>Registra o pagamento da próxima parcela. A janela mostra o número da parcela, o valor, o progresso atual e o saldo após o pagamento. Data e hora ficam gravadas.</td></tr>
+    <tr><td><span class="ui">Editar</span></td><td>Abre o formulário com os dados atuais para corrigir qualquer campo.</td></tr>
+    <tr><td><span class="ui">Compartilhar</span> 👥</td><td>Dá acesso à dívida para outro usuário (capítulo 6).</td></tr>
+    <tr><td><span class="ui">Negociar</span></td><td>Muda a situação para <span class="badge b-amber">Negociando</span>.</td></tr>
+    <tr><td><span class="ui">Quitar</span></td><td>Marca a dívida como quitada de uma vez e a envia ao Arquivo.</td></tr>
+    <tr><td>🗑 Excluir</td><td>Apaga a dívida. Só o dono da dívida vê este botão.</td></tr>
+  </tbody>
+</table>
+<div class="callout warn"><span class="t">Quitar × Pagar parcela</span><p><strong>Quitar</strong> encerra a dívida, mas <em>não</em> registra as parcelas restantes como pagas no histórico. Se você pagou de fato cada parcela, prefira <strong>Pagar parcela</strong>. Quando a última parcela é paga, a dívida é quitada automaticamente.</p></div>
+<div class="callout danger"><span class="t">Ação definitiva</span><p>Excluir uma dívida apaga também o histórico de pagamentos dela. O sistema pede confirmação antes. Se a dívida apenas terminou, ela não precisa ser excluída: ela já vai para o Arquivo.</p></div>
+<p>O histórico de parcelas pagas (data, hora, valor e quem pagou) aparece no próprio card da dívida assim que existir ao menos um pagamento.</p>
+
+<h2>5.4 Encontrar dívidas</h2>
+<ul>
+  <li><strong>Filtros de situação</strong>: Todas, Em aberto, Em atraso, Negociando.</li>
+  <li><strong>Para quem</strong>: mostra só as dívidas de uma pessoa.</li>
+  <li><strong>Mês/ano de vencimento</strong> e <strong>busca</strong> pelo nome do credor.</li>
+  <li><strong>Lista / Por pessoa</strong>: a visão <em>Por pessoa</em> agrupa as dívidas por titular, com o total de cada um.</li>
+</ul>
+
+<!-- ================= 6 ================= -->
+<h1 class="chapter" id="c6"><span class="num">6</span>Compartilhamento</h1>
+<p class="intro">Compartilhar permite que outra pessoa, também cadastrada no FinanceOS, acompanhe e ajude a pagar dívidas. Exemplo: um casal que divide as contas da casa, ou um filho que acompanha as dívidas dos pais.</p>
+
+<h2>6.1 Duas formas de compartilhar</h2>
+<div class="grid2">
+  <div class="card"><h4><span class="ico">1</span>Uma dívida</h4><p>Botão 👥 <span class="ui">Compartilhar</span> no card da dívida. Só aquela dívida passa a aparecer para a outra pessoa.</p></div>
+  <div class="card"><h4><span class="ico">∞</span>Todas de uma pessoa</h4><p>Botão <span class="ui">👥 Compartilhar todas de {pessoa}</span>, ao filtrar por <em>Para quem</em> ou no cabeçalho do grupo na visão <em>Por pessoa</em>. Vale para as dívidas atuais <strong>e para as que forem criadas depois</strong>.</p></div>
+</div>
+<ol class="steps">
+  <li>Toque no botão de compartilhar.</li>
+  <li>Digite o e-mail da pessoa. A partir de 3 letras, o sistema sugere e-mails cadastrados.</li>
+  <li>Confirme. A pessoa recebe uma notificação no app, um e-mail e, se tiver ativado, um aviso no celular.</li>
+</ol>
+<div class="callout"><span class="t">Requisito</span><p>A outra pessoa precisa ter conta no FinanceOS. Se o e-mail não estiver cadastrado, o sistema avisa.</p></div>
+
+<h2>6.2 Ao cadastrar uma dívida para uma pessoa já compartilhada</h2>
+<ul>
+  <li>Se <strong>todas</strong> as dívidas da pessoa já estão compartilhadas, a nova dívida é compartilhada automaticamente e um aviso informa com quem.</li>
+  <li>Se só <strong>algumas</strong> dívidas dela foram compartilhadas, o sistema pergunta <em>"Compartilhar esta dívida?"</em> com três opções: <span class="ui">Agora não</span>, <span class="ui">Só esta</span> ou <span class="ui">Todas de {pessoa}</span>.</li>
+</ul>
+
+<h2>6.3 O que cada um pode fazer</h2>
+<table>
+  <thead><tr><th>Ação</th><th class="c">Dono</th><th class="c">Quem recebeu</th></tr></thead>
+  <tbody>
+    <tr><td>Ver a dívida e o histórico de pagamentos</td><td class="c">✔</td><td class="c">✔</td></tr>
+    <tr><td>Editar e mudar a situação</td><td class="c">✔</td><td class="c">✔</td></tr>
+    <tr><td>Registrar pagamento de parcela</td><td class="c">✔</td><td class="c">✔</td></tr>
+    <tr><td>Excluir a dívida</td><td class="c">✔</td><td class="c">—</td></tr>
+    <tr><td>Adicionar ou remover pessoas</td><td class="c">✔</td><td class="c">—</td></tr>
+    <tr><td>Sair do compartilhamento</td><td class="c">—</td><td class="c">✔</td></tr>
+  </tbody>
+</table>
+<p>Dívidas compartilhadas mostram a etiqueta <span class="badge b-violet">👥 Compartilhada</span>, com quem foi compartilhada (ou por quem) e quem fez a última alteração. Se duas pessoas tentarem pagar a mesma parcela ao mesmo tempo, apenas um pagamento é aceito e o outro recebe um aviso para atualizar a página.</p>
+
+<!-- ================= 7 ================= -->
+<h1 class="chapter" id="c7"><span class="num">7</span>Notificações e avisos no celular</h1>
+<h2>7.1 Sininho 🔔</h2>
+<p>O sininho no cabeçalho mostra um contador vermelho com as notificações não lidas, por exemplo: <em>"fulano compartilhou as dívidas de Bia com você"</em>.</p>
+<ul>
+  <li>Tocar no sininho abre a lista e marca tudo como lido. As novas aparecem com a marca <em>nova</em>.</li>
+  <li><span class="ui">Abrir dívida</span> leva direto à dívida, destacada com uma borda azul.</li>
+  <li><span class="ui">Ver dívidas</span> (compartilhamento por pessoa) abre a tela Dívidas já filtrada por aquela pessoa.</li>
+  <li><span class="ui">Limpar</span> apaga todas as notificações.</li>
+</ul>
+
+<h2>7.2 Avisos no celular (push)</h2>
+<p>Com os avisos ativados, você é avisado de um compartilhamento mesmo com o app fechado.</p>
+<ol class="steps">
+  <li>Abra o sininho e, no cartão <span class="ui">Avisos no celular</span>, toque em <span class="ui">Ativar</span>.</li>
+  <li>Permita as notificações quando o aparelho perguntar.</li>
+  <li>Para desligar, use <span class="ui">Desativar</span> no mesmo cartão.</li>
+</ol>
+<div class="callout warn"><span class="t">iPhone</span><p>No iPhone, os avisos só funcionam com o FinanceOS <strong>instalado na Tela de Início</strong> (iOS 16.4 ou mais recente). Se você bloqueou as notificações, libere em <em>Ajustes → Notificações → FinanceOS</em>.</p></div>
+
+<!-- ================= 8 ================= -->
+<h1 class="chapter" id="c8"><span class="num">8</span>Planejamento</h1>
+<p class="intro">O simulador ajuda a decidir qual dívida atacar primeiro e mostra como o saldo devedor deve cair nos próximos 12 meses.</p>
+<div class="grid2">
+  <div class="card"><h4><span class="ico">❄</span>Bola de neve</h4><p>Quita primeiro a dívida de <strong>menor saldo</strong>. Cada dívida eliminada traz motivação e libera dinheiro para a próxima.</p></div>
+  <div class="card"><h4><span class="ico">▲</span>Avalanche</h4><p>Ataca primeiro a dívida de <strong>maior parcela</strong>, a que mais pesa no orçamento do mês.</p></div>
+</div>
+<h2>Como usar</h2>
+<ol class="steps">
+  <li>Escolha a estratégia.</li>
+  <li>Se quiser, digite outro salário para simular. Esse valor <strong>não altera</strong> o salário salvo.</li>
+  <li>Confira os cartões: salário simulado, moradia, outras dívidas e saldo livre (ou déficit).</li>
+  <li>Veja a referência de orçamento (até 30% para moradia e 40% para dívidas), o gráfico de projeção e a próxima dívida a ser quitada.</li>
+</ol>
+
+<!-- ================= 9 ================= -->
+<h1 class="chapter" id="c9"><span class="num">9</span>Inteligência financeira</h1>
+<h2>9.1 Score de risco</h2>
+<p>Nota de 0 a 100 que resume o risco da sua situação. Ela considera principalmente o percentual da renda comprometido com parcelas e a quantidade de dívidas em atraso ou urgentes.</p>
+<table>
+  <thead><tr><th style="width:25%">Faixa</th><th>Leitura</th></tr></thead>
+  <tbody>
+    <tr><td><span class="badge b-green">0 a 45</span></td><td>Risco controlado.</td></tr>
+    <tr><td><span class="badge b-amber">46 a 75</span></td><td>Atenção: o orçamento está apertado.</td></tr>
+    <tr><td><span class="badge b-red">76 a 100</span></td><td>Risco alto: priorize renegociar e evitar novas dívidas.</td></tr>
+  </tbody>
+</table>
+<div class="callout"><span class="t">Sem salário configurado</span><p>Sem salário, o sistema não consegue medir o comprometimento e o score fica alto. Configure o salário para ter uma análise correta.</p></div>
+
+<h2>9.2 Alertas</h2>
+<ul>
+  <li><strong>Dívidas em atraso</strong>, com o valor total atrasado e o botão <span class="ui">Ver dívidas</span>.</li>
+  <li><strong>Comprometimento da renda</strong>: indica o saldo livre ou o déficit mensal.</li>
+  <li><strong>Quase quitadas</strong>: dívidas com 1 ou 2 parcelas restantes e quanto elas vão liberar por mês.</li>
+  <li><strong>Lei 14.181/2021 (Superendividamento)</strong>: lembrete do seu direito de renegociar, com link para a lei.</li>
+</ul>
+<h2>9.3 Recomendações</h2>
+<p>Até seis recomendações práticas de acordo com o seu perfil: contatar credores em atraso, usar o <a href="https://www.consumidor.gov.br">consumidor.gov.br</a>, focar nas últimas parcelas, evitar novas compras parceladas e buscar renda extra.</p>
+
+<!-- ================= 10 ================= -->
+<h1 class="chapter" id="c10"><span class="num">10</span>Assistente financeiro</h1>
+<p class="intro">O botão flutuante no canto da tela abre um assistente que analisa as suas dívidas e responde em linguagem simples.</p>
+<p>Ao abrir, ele apresenta um resumo: quantas dívidas estão ativas, quanto está em aberto, quanto sai por mês e a sua situação geral. Depois, você pode tocar em uma das perguntas prontas ou escrever a sua.</p>
+<table>
+  <thead><tr><th style="width:35%">Pergunta pronta</th><th>Resposta</th></tr></thead>
+  <tbody>
+    <tr><td>Por onde começo?</td><td>Plano de ação em passos.</td></tr>
+    <tr><td>Qual a mais urgente?</td><td>Lista de prioridades com o motivo de cada uma.</td></tr>
+    <tr><td>Quase quitadas 🎉</td><td>Dívidas que estão terminando e quanto vão liberar.</td></tr>
+    <tr><td>Sobra quanto?</td><td>Quanto sobra do salário depois das parcelas.</td></tr>
+    <tr><td>Situação geral</td><td>Panorama completo da sua situação.</td></tr>
+  </tbody>
+</table>
+<div class="callout"><span class="t">Privacidade</span><p>O assistente faz os cálculos no próprio aparelho, com os dados que já estão na tela. Nenhuma informação é enviada a serviços externos.</p></div>
+
+<!-- ================= 11 ================= -->
+<h1 class="chapter" id="c11"><span class="num">11</span>Relatórios</h1>
+<p>A tela mostra os pagamentos dos últimos 6 meses e as parcelas por categoria, além de três formas de exportar:</p>
+<table>
+  <thead><tr><th style="width:24%">Botão</th><th>Resultado</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ui">Exportar PDF</span></td><td>Abre uma prévia do relatório (indicadores e tabela de dívidas) para conferir antes de salvar ou imprimir.</td></tr>
+    <tr><td><span class="ui">Exportar Excel</span></td><td>Gera uma planilha <code>.xlsx</code> com três abas: <em>Dívidas Detalhadas</em>, <em>Resumo</em> e <em>Histórico Mensal</em>.</td></tr>
+    <tr><td><span class="ui">Enviar por e-mail</span></td><td>Envia para o e-mail informado um resumo (total em dívidas, parcelas mensais, dívidas quitadas, saldo livre) com a planilha Excel em anexo.</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 12 ================= -->
+<h1 class="chapter" id="c12"><span class="num">12</span>Arquivo</h1>
+<p class="intro">Toda dívida quitada vem automaticamente para cá. É o seu histórico de conquistas.</p>
+<ul>
+  <li>Busca por credor ou categoria e filtro <em>Para quem</em>, com o total quitado de cada pessoa.</li>
+  <li>Visões <span class="ui">Lista</span> e <span class="ui">Por pessoa</span>, com 10 dívidas por página.</li>
+  <li>Total quitado e histórico de cada parcela paga, com data e hora.</li>
+  <li><span class="ui">↩ Reabrir</span> devolve a dívida para a tela Dívidas, com a situação <span class="badge b-blue">Ativa</span>.</li>
+  <li>Exclusão definitiva, apenas pelo dono e com confirmação.</li>
+</ul>
+
+<!-- ================= 13 ================= -->
+<h1 class="chapter" id="c13"><span class="num">13</span>Auditoria</h1>
+<p class="intro">Registro permanente de tudo o que acontece nas suas dívidas e configurações, incluindo o que outras pessoas fizeram em dívidas compartilhadas.</p>
+<ul>
+  <li>Filtros por tipo: Todos, Criado, Editado, Pagamento, Excluído, Compartilhado, Salário e Reserva, cada um com a contagem.</li>
+  <li>Cada registro mostra o autor (<em>por você</em> ou o e-mail de quem fez), a data e hora exatas e a comparação <strong>antes → depois</strong>.</li>
+  <li>15 registros por página, do mais recente para o mais antigo.</li>
+</ul>
+<div class="callout tip"><span class="t">Dica</span><p>Use a Auditoria para tirar dúvidas como <em>"quem marcou esta parcela como paga?"</em> ou <em>"qual era o valor antes da edição?"</em>.</p></div>
+
+<!-- ================= 14 ================= -->
+<h1 class="chapter" id="c14"><span class="num">14</span>Perguntas frequentes e solução de problemas</h1>
+<table>
+  <thead><tr><th style="width:38%">Situação</th><th>O que fazer</th></tr></thead>
+  <tbody>
+    <tr><td>Minha dívida sumiu da tela Dívidas.</td><td>Ela provavelmente foi quitada. Procure no <strong>Arquivo</strong>. Se foi excluída, a Auditoria mostra quem excluiu e quando.</td></tr>
+    <tr><td>Paguei uma parcela por engano.</td><td>Use <span class="ui">Editar</span> e corrija o campo <em>Já pagas</em>. A correção fica registrada na Auditoria.</td></tr>
+    <tr><td>Não consigo compartilhar com um e-mail.</td><td>A pessoa precisa ter conta no FinanceOS. Confira se o e-mail foi digitado corretamente.</td></tr>
+    <tr><td>Não vejo o botão de excluir.</td><td>A dívida foi compartilhada com você. Só o dono pode excluí-la.</td></tr>
+    <tr><td>Aparece "a dívida foi alterada por outra pessoa".</td><td>Alguém com acesso alterou a dívida ao mesmo tempo. Atualize a página e repita a ação.</td></tr>
+    <tr><td>Aparece "Muitas tentativas".</td><td>Aguarde 15 minutos e tente de novo.</td></tr>
+    <tr><td>Não recebo avisos no iPhone.</td><td>Instale o app na Tela de Início, ative os avisos pelo sininho e confira se as notificações estão liberadas nos Ajustes.</td></tr>
+    <tr><td>Esqueci minha senha.</td><td>A recuperação de senha pela tela de login ainda não está disponível. Procure o responsável pelo sistema.</td></tr>
+    <tr><td>A tela mostra um erro ao carregar.</td><td>Verifique a internet e toque em <span class="ui">Tentar novamente</span> ou <span class="ui">Recarregar</span>. Seus dados ficam guardados no servidor.</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 15 ================= -->
+<h1 class="chapter" id="c15"><span class="num">15</span>Glossário</h1>
+<table>
+  <thead><tr><th style="width:28%">Termo</th><th>Definição</th></tr></thead>
+  <tbody>
+    <tr><td>Comprometimento de renda</td><td>Soma das parcelas mensais dividida pelo salário líquido, em percentual.</td></tr>
+    <tr><td>Saldo livre</td><td>Salário menos as parcelas do mês. Se negativo, é um déficit.</td></tr>
+    <tr><td>Saldo devedor</td><td>Total que ainda falta pagar: parcelas restantes × valor da parcela.</td></tr>
+    <tr><td>Para quem (titular)</td><td>A pessoa a quem a dívida pertence: <em>Minha</em> ou outro nome.</td></tr>
+    <tr><td>Reserva</td><td>Dinheiro guardado para emergências.</td></tr>
+    <tr><td>Data de vigência</td><td>A partir de quando o salário informado passa a valer.</td></tr>
+    <tr><td>Bola de neve</td><td>Estratégia que quita primeiro a dívida de menor saldo.</td></tr>
+    <tr><td>Avalanche</td><td>Estratégia que quita primeiro a dívida de maior parcela.</td></tr>
+    <tr><td>Superendividamento</td><td>Situação em que as dívidas impedem pagar as despesas básicas. A Lei 14.181/2021 garante o direito de renegociar.</td></tr>
+    <tr><td>Push</td><td>Aviso que aparece no celular mesmo com o aplicativo fechado.</td></tr>
+  </tbody>
+</table>
+
+<div class="end">FinanceOS · Manual do Usuário · Versão 1.0 · dezembro de 2026</div>
+</div>
+</body>
+</html>
