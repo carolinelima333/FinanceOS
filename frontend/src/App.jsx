@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { TH, MENU, fmt } from "./constants.js";
 import { api } from "./lib/api.js";
+import { getToken, getEmail, saveSession, clearSession } from "./lib/session.js";
 import { AuthScreen }   from "./components/AuthScreen.jsx";
 import { Sidebar }      from "./components/Sidebar.jsx";
 import { BrandLogo }    from "./components/shared/BrandLogo.jsx";
@@ -57,8 +58,8 @@ export default function App() {
     const savedDark = localStorage.getItem("fos-dark");
     if (savedDark !== null) setDark(savedDark === "1");
 
-    const token = localStorage.getItem("fos-token");
-    const email = localStorage.getItem("fos-email");
+    const token = getToken();
+    const email = getEmail();
     if (email) setUserEmail(email);
     if (!token) { setLoaded(true); return; }
 
@@ -68,13 +69,13 @@ export default function App() {
         loadSettings(settings);
         setAuthed(true);
       })
-      .catch(() => localStorage.removeItem("fos-token"))
+      .catch(() => clearSession())
       .finally(() => setLoaded(true));
   }, []);
 
   const handleLogin = useCallback((email) => {
     setAuthed(true);
-    if (email) { setUserEmail(email); localStorage.setItem("fos-email", email); }
+    if (email) { setUserEmail(email); saveSession(null, email); }
     Promise.all([api.getDebts(), api.getSettings()])
       .then(([debtsData, settings]) => {
         setDebts(debtsData);
@@ -84,8 +85,7 @@ export default function App() {
   }, [showToast]);
 
   const handleLogout = useCallback(() => {
-    localStorage.removeItem("fos-token");
-    localStorage.removeItem("fos-email");
+    clearSession();
     setAuthed(false);
     setDebts([]);
     setSalary(0);

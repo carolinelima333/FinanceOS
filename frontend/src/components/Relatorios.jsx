@@ -7,12 +7,13 @@ import { SectionTitle } from "./shared/SectionTitle.jsx";
 import { ChartCard, tooltipStyle } from "./shared/ChartCard.jsx";
 import { PDFPreview }   from "./PDFPreview.jsx";
 import { api }          from "../lib/api.js";
+import { getEmail }     from "../lib/session.js";
 
 
 export function Relatorios({ debts, t, showToast, salary = 0 }) {
   const [showPDF,       setShowPDF]       = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
-  const [emailTo,       setEmailTo]       = useState(() => localStorage.getItem("fos-email") || "");
+  const [emailTo,       setEmailTo]       = useState(() => getEmail());
   const [sendingEmail,  setSendingEmail]  = useState(false);
 
   const active = debts.filter(d => d.status !== "paid");

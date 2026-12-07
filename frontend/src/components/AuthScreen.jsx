@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../lib/api.js";
+import { saveSession } from "../lib/session.js";
 import { BrandLogo } from "./shared/BrandLogo.jsx";
 
 const FEATURES = [
@@ -92,8 +93,8 @@ export function AuthScreen({ onLogin }) {
         ? await api.login(email, pass)
         : await api.register(email, pass, name);
       if (data.token) {
-        localStorage.setItem("fos-token", data.token);
-        onLogin(email);
+        saveSession(data.token, data.user?.email || email.trim());
+        onLogin(data.user?.email || email.trim());
       } else {
         setError(data.message || "Confirme seu e-mail antes de entrar.");
       }

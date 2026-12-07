@@ -771,12 +771,18 @@ Log completo e filtrado de todas as ações do usuário.
 | **Banco de Dados** | RLS `auth.uid() = user_id` | Isolamento total entre usuários |
 | **Serviço** | Service Role Key no backend | Controle server-side, nunca exposta ao browser |
 
-### Armazenamento Local (localStorage)
+### Armazenamento Local
+
+**Sessão por aba** (`src/lib/session.js`): o login de cada aba fica no `sessionStorage`, então é possível ter abas abertas com **usuários diferentes** ao mesmo tempo. O `localStorage` guarda só o último login, que uma aba nova (ou o app reaberto) adota ao abrir e depois mantém. Sair (`clearSession`) desconecta apenas a aba atual — o último login só é apagado se for o mesmo usuário dessa aba.
+
+| Chave | Onde | Conteúdo | Uso |
+|---|---|---|---|
+| `fos-token` | `sessionStorage` (aba) + `localStorage` (último login) | JWT de autenticação | Enviado em toda requisição da aba |
+| `fos-email` | `sessionStorage` (aba) + `localStorage` (último login) | E-mail do usuário logado | Exibição na interface |
+| `fos-install-dismissed` | `localStorage` | `1` | Aviso "Instale o FinanceOS" fechado |
 
 | Chave | Conteúdo | Uso |
 |---|---|---|
-| `fos-token` | JWT de autenticação | Enviado em toda requisição |
-| `fos-email` | E-mail do usuário logado | Exibição na interface |
 | `fos-dark` | `0` ou `1` | Preferência de tema |
 | `fos-cats` | Array JSON | Categorias customizadas de dívidas |
 | `fos-fors` | Array JSON | Titulares customizados de dívidas |

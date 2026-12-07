@@ -1,8 +1,7 @@
+import { getToken, clearSession } from "./session.js";
+
 const BASE = import.meta.env.VITE_API_URL || "/api";
 
-function getToken() {
-  return localStorage.getItem("fos-token");
-}
 
 async function request(method, path, body) {
   const headers = { "Content-Type": "application/json" };
@@ -30,8 +29,7 @@ async function request(method, path, body) {
   }
 
   if (res.status === 401) {
-    localStorage.removeItem("fos-token");
-    localStorage.removeItem("fos-email");
+    clearSession();
     window.location.reload();
     throw new Error("Sessão expirada. Faça login novamente.");
   }
