@@ -72,13 +72,21 @@ async function sendPush(userId, payload) {
   }));
 }
 
+// Link que o aviso abre: a dívida compartilhada ou as dívidas da pessoa
+function openUrl(data = {}) {
+  const q = new URLSearchParams({ tela: "dividas" });
+  if (data.debt_id)          q.set("divida", data.debt_id);
+  else if (data.person_name) q.set("pessoa", data.person_name);
+  return `/?${q}`;
+}
+
 // Cria a notificação no app, manda push para o celular e e-mail. Nunca lança erro: compartilhar não pode
 // falhar porque a notificação falhou.
 export async function notify({ userId, email, type, title, body, data, appUrl }) {
   const { error } = await supabase.from("notifications").insert([{ user_id: userId, type, title, body, data }]);
   if (error) console.error("Erro ao criar notificação:", error.message);
   await Promise.all([
-    sendPush(userId, { title, body, url: "/?tela=dividas", tag: type }).catch((e) => console.error("Erro no push:", e.message)),
+    sendPush(userId, { title, body, url: openUrl(data), tag: type }).catch((e) => console.error("Erro no push:", e.message)),
     sendEmail(email, { title, body, appUrl }).catch((e) => console.error("Erro ao enviar e-mail de notificação:", e.message)),
   ]);
 }

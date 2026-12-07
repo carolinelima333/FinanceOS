@@ -66,7 +66,7 @@ function PushCard({ t, showToast }) {
 // Sininho do cabeçalho: avisa quando alguém compartilha dívidas com você.
 // Busca ao abrir o app, ao voltar para ele e a cada minuto. Notificação nova →
 // aviso na tela + recarrega as dívidas (as compartilhadas já aparecem na lista).
-export function NotificationBell({ t, showToast, onShared, onOpenDebts }) {
+export function NotificationBell({ t, showToast, onShared, onOpen }) {
   const [items,  setItems]  = useState([]);
   const [unread, setUnread] = useState(0);
   const [open,   setOpen]   = useState(false);
@@ -101,6 +101,20 @@ export function NotificationBell({ t, showToast, onShared, onOpenDebts }) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVis); };
   }, [load]);
 
+  const [clearing, setClearing] = useState(false);
+  const clearAll = async () => {
+    setClearing(true);
+    try {
+      await api.clearNotifications();
+      setItems([]); setUnread(0); setFreshIds(new Set());
+      showToast("Notificações limpas");
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const openList = () => {
     setFreshIds(new Set(items.filter(n => !n.read_at).map(n => n.id)));
     setOpen(true);
@@ -133,7 +147,12 @@ export function NotificationBell({ t, showToast, onShared, onOpenDebts }) {
 
       {open && (
         <Modal t={t} title="Notificações" icon="bell" onClose={() => setOpen(false)}
-          footer={<Button t={t} variant="secondary" onClick={() => setOpen(false)}>Fechar</Button>}>
+          footer={<>
+            {items.length > 0 && (
+              <Button t={t} variant="softDanger" icon="trash" loading={clearing} onClick={clearAll} style={{ marginRight:"auto" }}>Limpar</Button>
+            )}
+            <Button t={t} variant="secondary" onClick={() => setOpen(false)}>Fechar</Button>
+          </>}>
           <PushCard t={t} showToast={showToast}/>
           {items.length === 0 ? (
             <div style={{ padding:"24px 0", textAlign:"center", color:t.muted, fontSize:13 }}>
@@ -144,7 +163,7 @@ export function NotificationBell({ t, showToast, onShared, onOpenDebts }) {
               {items.map(n => {
                 const fresh = freshIds.has(n.id);
                 return (
-                  <button key={n.id} onClick={() => { setOpen(false); onOpenDebts?.(); }} className="fos-btn"
+                  <button key={n.id} onClick={() => { setOpen(false); onOpen?.(n.data); }} className="fos-btn"
                     style={{
                       display:"flex", gap:12, alignItems:"flex-start", textAlign:"left", width:"100%",
                       padding:"12px 14px", borderRadius:12, cursor:"pointer", fontFamily:"inherit",
@@ -157,8 +176,11 @@ export function NotificationBell({ t, showToast, onShared, onOpenDebts }) {
                     <span style={{ minWidth:0, flex:1 }}>
                       <span style={{ display:"block", fontSize:13, fontWeight:600, color:t.text, lineHeight:1.4, overflowWrap:"anywhere" }}>{n.title}</span>
                       {n.body && <span style={{ display:"block", fontSize:12, color:t.muted, marginTop:3, lineHeight:1.45 }}>{n.body}</span>}
-                      <span style={{ display:"block", fontSize:11, color:t.muted, marginTop:5 }}>
-                        {ago(n.created_at)}{fresh && <b style={{ color:t.primary }}> · nova</b>}
+                      <span style={{ display:"flex", alignItems:"center", gap:6, fontSize:11, color:t.muted, marginTop:5 }}>
+                        {ago(n.created_at)}{fresh && <b style={{ color:t.primary }}>· nova</b>}
+                        <span style={{ marginLeft:"auto", color:t.primary, fontWeight:600, display:"flex", alignItems:"center", gap:2 }}>
+                          {n.data?.debt_id ? "Abrir dívida" : "Ver dívidas"}<Icon name="chevronRight" size={13}/>
+                        </span>
                       </span>
                     </span>
                   </button>

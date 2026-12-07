@@ -138,22 +138,33 @@ export default function App() {
     if (mobile) setMobileOpen(false);
   }, [mobile]);
 
-  // Tocar num aviso push abre o app na tela de Dívidas (?tela=dividas ou mensagem do service worker)
+  // Abrir a dívida (ou as dívidas da pessoa) de uma notificação: vai para Dívidas e destaca
+  const [focus, setFocus] = useState(null); // { debtId?, person?, key }
+  const openShared = useCallback(({ debt_id, person_name } = {}) => {
+    handleSetScreen("dividas");
+    setFocus({ debtId: debt_id || null, person: debt_id ? null : (person_name || null), key: Date.now() });
+    refreshDebts();
+  }, [handleSetScreen, refreshDebts]);
+
+  // Tocar num aviso push: ?tela=dividas&divida=<id> (ou &pessoa=<nome>), ou mensagem do service worker
   useEffect(() => {
-    const tela = new URLSearchParams(location.search).get("tela");
-    if (tela && MENU.some(m => m.id === tela)) {
-      setScreen(tela);
+    const fromUrl = (url) => {
+      const q = new URL(url, location.origin).searchParams;
+      if (q.get("divida") || q.get("pessoa")) openShared({ debt_id: q.get("divida"), person_name: q.get("pessoa") });
+      else if (MENU.some(m => m.id === q.get("tela"))) setScreen(q.get("tela"));
+    };
+    if (new URLSearchParams(location.search).get("tela")) {
+      fromUrl(location.href);
       history.replaceState(null, "", location.pathname);
     }
     const onMsg = (e) => {
       if (e.data?.type !== "fos-open") return;
-      const t = new URL(e.data.url, location.origin).searchParams.get("tela");
-      if (t && MENU.some(m => m.id === t)) setScreen(t);
+      fromUrl(e.data.url);
       refreshDebts();
     };
     navigator.serviceWorker?.addEventListener("message", onMsg);
     return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
-  }, [refreshDebts]);
+  }, [refreshDebts, openShared]);
 
   const handleHamburger = () => {
     if (mobile) setMobileOpen(o => !o);
@@ -187,7 +198,7 @@ export default function App() {
 
   const screens = {
     dashboard:    <Dashboard    debts={debts} t={t} salary={salary} cashBalance={cashBalance} />,
-    dividas:      <Dividas      debts={debts} setDebts={setDebts} t={t} showToast={showToast} />,
+    dividas:      <Dividas      debts={debts} setDebts={setDebts} t={t} showToast={showToast} focus={focus} />,
     planejamento: <Planejamento debts={debts} t={t} salary={salary} />,
     inteligencia: <Inteligencia debts={debts} t={t} salary={salary} onNavigate={handleSetScreen} onOpenSalary={() => setShowSalary(true)} />,
     relatorios:   <Relatorios   debts={debts} t={t} showToast={showToast} salary={salary} />,
@@ -343,7 +354,7 @@ export default function App() {
                     : `Salário: ${fmt(salary)}${cashBalance > 0 ? ` · Caixa: ${fmt(cashBalance)}` : ""}${effectiveDate ? ` · desde ${effectiveDate.split("-").reverse().join("/")}` : ""}`)
                 : "⚠ Configurar salário"}
             </button>
-            <NotificationBell t={t} showToast={showToast} onShared={refreshDebts} onOpenDebts={() => handleSetScreen("dividas")}/>
+            <NotificationBell t={t} showToast={showToast} onShared={refreshDebts} onOpen={openShared}/>
             <IconButton t={t} icon={dark ? "sun" : "moon"} label={dark ? "Usar tema claro" : "Usar tema escuro"} onClick={toggleDark} variant="secondary"/>
           </div>
         </div>

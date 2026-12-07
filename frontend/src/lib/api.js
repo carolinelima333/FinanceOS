@@ -58,6 +58,7 @@ export const api = {
   saveSettings: (salary, cash_balance, effective_date) => request("PUT", "/settings", { salary, cash_balance, effective_date }),
   getAudit:          (limit = 100)                    => request("GET",    `/audit?limit=${limit}`),
   getNotifications:  ()                               => request("GET",    "/notifications"),
+  clearNotifications: ()                              => request("DELETE", "/notifications"),
   readNotifications: (ids)                            => request("POST",   "/notifications/read", ids ? { ids } : {}),
   getPushKey:        ()                               => request("GET",    "/push/key"),
   pushSubscribe:     (subscription)                   => request("POST",   "/push/subscribe", { subscription }),

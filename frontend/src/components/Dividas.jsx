@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api } from "../lib/api.js";
 import { STATUS_CFG, fmt, fmtK, PIE_COLORS } from "../constants.js";
 import { Badge }        from "./shared/Badge.jsx";
@@ -10,7 +10,7 @@ import { Button, IconButton } from "./ui/Button.jsx";
 import { Icon }         from "./ui/Icon.jsx";
 import { useConfirm }   from "./ui/Confirm.jsx";
 
-export function Dividas({ debts, setDebts, t, showToast }) {
+export function Dividas({ debts, setDebts, t, showToast, focus }) {
   const [filter,      setFilter]      = useState("all");
   const [filterFor,   setFilterFor]   = useState("all");
   const [filterMonth, setFilterMonth] = useState("all");
@@ -23,6 +23,41 @@ export function Dividas({ debts, setDebts, t, showToast }) {
   const [sharingPerson, setSharingPerson] = useState(null);
   const confirm = useConfirm();
   const [viewMode, setViewMode] = useState("list");
+
+  // Veio de uma notificação: mostra a dívida compartilhada (rola até ela e destaca)
+  // ou filtra pelas dívidas da pessoa compartilhada
+  const [highlight, setHighlight] = useState(null);
+  const handled = useRef(null);
+  useEffect(() => {
+    if (!focus || handled.current === focus.key) return;
+    const clearFilters = () => { setFilter("all"); setFilterMonth("all"); setFilterYear("all"); setSearch(""); setViewMode("list"); };
+    if (focus.person) {
+      if (!debts.some(d => d.for_ === focus.person)) return; // espera as dívidas chegarem
+      handled.current = focus.key;
+      clearFilters();
+      setFilterFor(focus.person);
+      window.scrollTo({ top:0, behavior:"smooth" });
+      return;
+    }
+    const d = debts.find(x => x.id === focus.debtId);
+    if (!d) return; // espera as dívidas recarregarem (a compartilhada pode ser nova)
+    handled.current = focus.key;
+    if (d.status === "paid") { showToast(`"${d.creditor}" já foi quitada — está no Arquivo.`); return; }
+    clearFilters();
+    setFilterFor("all");
+    setHighlight(d.id);
+    setTimeout(() => document.getElementById(`debt-${d.id}`)?.scrollIntoView({ behavior:"smooth", block:"center" }), 80);
+    setTimeout(() => setHighlight(h => (h === d.id ? null : h)), 6000);
+  }, [focus, debts]);
+
+  // Avisa se a dívida da notificação não existe mais (foi excluída ou o compartilhamento removido)
+  useEffect(() => {
+    if (!focus?.debtId) return;
+    const timer = setTimeout(() => {
+      if (handled.current !== focus.key) { handled.current = focus.key; showToast("Essa dívida não está mais disponível para você.", "error"); }
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [focus]);
 
   const updateStatus = async (id, status) => {
     if (status === "paid") {
@@ -346,7 +381,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
       {/* ── LISTA ── */}
       {viewMode === "list" && (
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          {filtered.map(d => <DebtRow key={d.id} d={d} t={t} setEditing={setEditing} setPaying={setPaying} setSharing={setSharing} updateStatus={updateStatus} del={del}/>)}
+          {filtered.map(d => <DebtRow key={d.id} d={d} t={t} highlight={highlight === d.id} setEditing={setEditing} setPaying={setPaying} setSharing={setSharing} updateStatus={updateStatus} del={del}/>)}
           {filtered.length === 0 && <EmptyState t={t} onAdd={() => setShowAdd(true)}/>}
         </div>
       )}
@@ -362,7 +397,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
 /* ─────────────────────────────────────────────────────────────
    Sub-componente: linha da listagem tradicional
 ───────────────────────────────────────────────────────────────*/
-function DebtRow({ d, t, setEditing, setPaying, setSharing, updateStatus, del }) {
+function DebtRow({ d, t, highlight, setEditing, setPaying, setSharing, updateStatus, del }) {
   const instTotal = d.ti || (d.paid + d.rem);
   const pctPaid   = instTotal > 0 ? Math.round(d.paid / instTotal * 100) : 0;
   const canPay    = d.rem > 0 && d.monthly > 0;
@@ -370,7 +405,11 @@ function DebtRow({ d, t, setEditing, setPaying, setSharing, updateStatus, del })
                   : d.status === "negotiating" ? "#F59E0B"
                   : "#6366F1";
   return (
-    <div style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:14, padding:"16px 20px", borderLeft:`3px solid ${bColor}` }}>
+    <div id={`debt-${d.id}`} style={{
+      background:t.card, border:`1px solid ${highlight ? "#0EA5E9" : t.border}`, borderRadius:14, padding:"16px 20px", borderLeft:`3px solid ${bColor}`,
+      boxShadow: highlight ? "0 0 0 3px rgba(14,165,233,0.35)" : "none", transition:"box-shadow .4s, border-color .4s",
+      scrollMarginTop: 80, scrollMarginBottom: 90,
+    }}>
       <div className="row-card-grid" style={{ display:"grid", gridTemplateColumns:"1fr auto", gap:16, alignItems:"start" }}>
         <div>
           <div style={{ display:"flex", alignItems:"center", gap:7, marginBottom:6, flexWrap:"wrap" }}>

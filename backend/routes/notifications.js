@@ -42,4 +42,11 @@ router.post("/read", async (req, res) => {
   res.json({ ok: true });
 });
 
+// Limpar notificações: apaga todas do usuário
+router.delete("/", async (req, res) => {
+  const { error } = await supabase.from("notifications").delete().eq("user_id", req.user.id);
+  if (error) return res.status(500).json({ error: "Erro ao limpar notificações" });
+  res.json({ ok: true });
+});
+
 export default router;
