@@ -59,5 +59,8 @@ export const api = {
   getAudit:          (limit = 100)                    => request("GET",    `/audit?limit=${limit}`),
   getNotifications:  ()                               => request("GET",    "/notifications"),
   readNotifications: (ids)                            => request("POST",   "/notifications/read", ids ? { ids } : {}),
+  getPushKey:        ()                               => request("GET",    "/push/key"),
+  pushSubscribe:     (subscription)                   => request("POST",   "/push/subscribe", { subscription }),
+  pushUnsubscribe:   (endpoint)                       => request("POST",   "/push/unsubscribe", { endpoint }),
   sendEmailReport:   (to, xlsxBase64, fileName, summary) => request("POST", "/email/send-report", { to, xlsxBase64, fileName, summary }),
 };

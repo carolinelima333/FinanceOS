@@ -66,7 +66,7 @@ O FinanceOS segue uma arquitetura **Full-Stack SPA com API REST**, dividida em t
 ┌──────────────────────────▼──────────────────────────────────┐
 │                     BACKEND (Node.js)                        │
 │                     Express.js REST API                      │
-│ /auth │ /debts │ /shares │ /notifications │ /settings │ /audit │
+│ /auth │ /debts │ /shares │ /notifications │ /push │ /settings │
 │         Middleware de Auth (JWT validation)                  │
 └──────────────────────────┬──────────────────────────────────┘
                            │ Supabase JS Client
@@ -250,6 +250,21 @@ Notificações dentro do app (sininho do cabeçalho). Criadas pelo backend quand
 | `created_at` | timestamptz | Data de criação |
 
 RLS: cada usuário só lê as próprias (`notifications_own`). Índice `notifications_user_created_idx (user_id, created_at DESC)`.
+
+### Tabela: `push_subscriptions`
+
+Aparelhos que ativaram os **avisos push** (aparecem no celular mesmo com o app fechado). Migração: `supabase/migration_push.sql`.
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `id` | uuid | PK |
+| `user_id` | uuid | Dono da inscrição (FK `auth.users`, `ON DELETE CASCADE`) |
+| `endpoint` | text | URL do serviço de push do aparelho (`UNIQUE`) |
+| `p256dh` / `auth` | text | Chaves de criptografia da inscrição |
+| `user_agent` | text | Aparelho/navegador (informativo) |
+| `created_at` | timestamptz | Data da ativação |
+
+RLS ligado sem políticas: só o backend (`service_role`) acessa. Índice `push_subscriptions_user_idx (user_id)`.
 
 ### Tabela: `debt_payments`
 
@@ -526,6 +541,21 @@ Marca como lidas. Body `{ "ids": ["uuid", ...] }` (até 100) ou `{}` para marcar
 
 ---
 
+### Push — `/api/push`
+
+Avisos no celular mesmo com o app fechado (Web Push com chaves VAPID). `notify()` envia, além da notificação no app e do e-mail, um push para todos os aparelhos do usuário (`{ title, body, url: "/?tela=dividas", tag }`, TTL 24 h); inscrições expiradas (404/410) são apagadas. Sem `VAPID_*` configurado o push é ignorado.
+
+#### `GET /api/push/key`
+Devolve `{ "key": "<VAPID_PUBLIC_KEY>" }` para o navegador se inscrever. `503` se o push não estiver configurado.
+
+#### `POST /api/push/subscribe`
+Body `{ "subscription": PushSubscription.toJSON() }`. Faz upsert pelo `endpoint` — se outro usuário usava o mesmo aparelho, a inscrição passa para quem está logado.
+
+#### `POST /api/push/unsubscribe`
+Body `{ "endpoint": "..." }`. Remove a inscrição deste aparelho (só do próprio usuário).
+
+---
+
 ### Configurações — `/api/settings`
 
 #### `GET /api/settings`
@@ -761,6 +791,7 @@ Log completo e filtrado de todas as ações do usuário.
   - Service worker: abre a página da rede, mas se ela demorar mais de 2,5 s usa a cópia guardada (o app nunca fica esperando a rede); e nunca guarda uma resposta HTML no lugar de um arquivo de `/assets/` Só roda em produção
 - `src/lib/install.js` — registra o service worker (somente em produção), guarda o evento `beforeinstallprompt` e expõe o hook `useInstall()` com `mode`: `prompt` (Android/Chrome — abre o instalador nativo), `ios` (instruções do Safari), `manual` (outros celulares — instruções pelo menu) ou `null` (já instalado)
 - **Notificações** (`components/Notifications.jsx` — `NotificationBell`): sininho 🔔 no cabeçalho com contador vermelho de não lidas. Busca `/api/notifications` ao abrir o app, ao voltar para ele e a cada minuto. Notificação nova → aviso na tela ("🔔 fulano compartilhou as dívidas de Bia com você"; ao abrir com várias, um resumo) e recarrega as dívidas em silêncio para as compartilhadas já aparecerem. Tocar no sininho abre a lista (as novas destacadas com "nova") e marca todas como lidas; tocar numa notificação leva para **Dívidas**. Sem a tabela `notifications`, o sininho só fica vazio
+- **Avisos push** (`src/lib/push.js` + cartão "Avisos no celular" no topo da lista de notificações): botão **Ativar** pede a permissão (precisa ser num toque) e inscreve o aparelho (`/api/push/subscribe`); **Desativar** cancela. Estados: ativado, dá para ativar, bloqueado (liberar em Ajustes → Notificações) e, no iPhone fora do app instalado, a instrução para "Adicionar à Tela de Início" (o iOS só entrega push para o app instalado, iOS 16.4+). Ao entrar, `syncPush()` reassocia a inscrição do aparelho ao usuário logado. O service worker (`public/sw.js`) mostra o aviso no evento `push`, coloca a bolinha no ícone do app (`setAppBadge`, limpa ao abrir o sininho) e, ao tocar no aviso, abre/traz o app na tela **Dívidas** (`?tela=dividas` ou mensagem `fos-open`) e recarrega as dívidas
 - `InstallButton` (cabeçalho, 📲) e `InstallBanner` (topo do Dashboard no celular, some ao fechar — `localStorage.fos-install-dismissed`), em `components/InstallApp.jsx`
 - `index.html`: `<link rel="manifest">`, `mobile-web-app-capable`, metatags Apple e `viewport-fit=cover`
 
@@ -967,12 +998,13 @@ c:\Projetos\financeiro\
 │   │   └── auth.js                   # Valida JWT em toda requisição protegida
 │   ├── lib/
 │   │   ├── access.js                 # Regras de acesso a dívidas compartilhadas (getAccess, receivedDebts)
-│   │   └── notify.js                 # notify(): notificação no app + e-mail para quem recebe um compartilhamento
+│   │   └── notify.js                 # notify(): notificação no app + push + e-mail para quem recebe um compartilhamento
 │   └── routes/
 │       ├── auth.js                   # POST /login, POST /register
 │       ├── debts.js                  # GET/POST/PUT/DELETE /debts, POST /debts/:id/pay, GET /debts/:id/payments + compartilhamento por dívida
 │       ├── shares.js                 # /shares/users (autocomplete) e /shares/people (compartilhar por pessoa)
 │       ├── notifications.js          # GET /notifications, POST /notifications/read
+│       ├── push.js                   # GET /push/key, POST /push/subscribe, POST /push/unsubscribe
 │       ├── settings.js               # GET/PUT /settings
 │       ├── audit.js                  # GET /audit
 │       └── email.js                  # POST /email/send-report — envio de relatório por e-mail (SMTP)
@@ -1024,7 +1056,8 @@ c:\Projetos\financeiro\
     ├── migration_debt_payments.sql   # Tabela debt_payments + RLS (histórico de pagamentos)
     ├── migration_debt_shares.sql     # Compartilhamento de dívidas + autor das alterações
     ├── migration_person_shares.sql   # Compartilhamento por pessoa + busca de e-mails
-    └── migration_notifications.sql   # Notificações no app (sininho)
+    ├── migration_notifications.sql   # Notificações no app (sininho)
+    └── migration_push.sql            # Aparelhos inscritos para avisos push
 ```
 
 ---
@@ -1062,6 +1095,9 @@ supabase/migration_person_shares.sql
 
 -- 7. Notificações no app (sininho)
 supabase/migration_notifications.sql
+
+-- 8. Avisos push no celular
+supabase/migration_push.sql
 ```
 
 ### 2. Configurar o Backend
@@ -1123,6 +1159,12 @@ CORS_ORIGIN=http://localhost:5173
 
 # Endereço do app usado no botão dos e-mails de notificação (opcional — sem ele usa a origem da requisição)
 APP_URL=https://seu-app.vercel.app
+
+# Notificações push — gere com: npx web-push generate-vapid-keys
+# (a chave privada é secreta; configure as três também no painel da Vercel)
+VAPID_PUBLIC_KEY=...
+VAPID_PRIVATE_KEY=...
+VAPID_SUBJECT=mailto:seu-email@exemplo.com
 ```
 
 > **Segurança**: O arquivo `.env` não deve ser versionado. A `SUPABASE_SERVICE_ROLE_KEY` concede acesso total ao banco e deve permanecer exclusivamente no backend.
@@ -1241,6 +1283,10 @@ Cria a tabela `person_shares` (RLS, índices), a política `person_shared_users_
 ### `migration_notifications.sql` — Notificações
 
 Cria a tabela `notifications` (RLS `notifications_own`, índice `notifications_user_created_idx`). Sem ela, o sininho apenas fica vazio e o compartilhamento continua funcionando.
+
+### `migration_push.sql` — Avisos push
+
+Cria a tabela `push_subscriptions` (RLS sem políticas — só `service_role`; índice `push_subscriptions_user_idx`).
 
 ---
 

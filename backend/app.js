@@ -10,6 +10,7 @@ import auditRoutes    from "./routes/audit.js";
 import emailRoutes    from "./routes/email.js";
 import shareRoutes    from "./routes/shares.js";
 import notificationRoutes from "./routes/notifications.js";
+import pushRoutes     from "./routes/push.js";
 
 const app = express();
 
@@ -58,6 +59,7 @@ app.use("/api/audit",    auditRoutes);
 app.use("/api/email",    emailRoutes);
 app.use("/api/shares",   shareRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/push",     pushRoutes);
 
 app.get("/api/health", (_, res) => res.json({ ok: true }));
 

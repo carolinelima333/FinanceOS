@@ -3,6 +3,7 @@ import { api } from "../lib/api.js";
 import { Icon } from "./ui/Icon.jsx";
 import { Modal } from "./ui/Modal.jsx";
 import { Button } from "./ui/Button.jsx";
+import { pushStatus, enablePush, disablePush, syncPush } from "../lib/push.js";
 
 const EVERY_MS = 60 * 1000;
 
@@ -15,6 +16,51 @@ function ago(iso) {
   const d = Math.round(h / 24);
   if (d < 7)    return `há ${d} ${d === 1 ? "dia" : "dias"}`;
   return new Date(iso).toLocaleDateString("pt-BR");
+}
+
+// Cartão "Avisos no celular": ativa/desativa o push neste aparelho
+function PushCard({ t, showToast }) {
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pushStatus().then(setStatus).catch(() => setStatus("unsupported")); }, []);
+  if (!status || status === "unsupported") return null;
+
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      if (status === "on") { await disablePush(); showToast("Avisos desativados neste aparelho"); }
+      else { await enablePush(); showToast("🔔 Avisos ativados! Você será avisado mesmo com o app fechado"); }
+    } catch (e) {
+      showToast(e.message, "error");
+    } finally {
+      setStatus(await pushStatus().catch(() => "unsupported"));
+      setBusy(false);
+    }
+  };
+
+  const text = {
+    on:            "Ativados neste aparelho — você recebe o aviso mesmo com o app fechado.",
+    off:           "Receba um aviso no celular, mesmo com o app fechado, quando alguém compartilhar dívidas com você.",
+    denied:        "Bloqueados neste aparelho. Libere em Ajustes → Notificações → FinanceOS.",
+    "ios-install": "No iPhone, os avisos funcionam com o app instalado: toque em Compartilhar → \"Adicionar à Tela de Início\" e abra o FinanceOS por lá.",
+  }[status];
+
+  return (
+    <div style={{ display:"flex", gap:12, alignItems:"center", padding:"12px 14px", borderRadius:12, marginBottom:12,
+      background: status === "on" ? "rgba(16,185,129,0.08)" : t.surface,
+      border:`1px solid ${status === "on" ? "rgba(16,185,129,0.3)" : t.border}` }}>
+      <span style={{ color: status === "on" ? "#10B981" : t.primary, flexShrink:0, display:"flex" }}><Icon name="smartphone" size={20}/></span>
+      <div style={{ flex:1, minWidth:0 }}>
+        <div style={{ fontSize:13, fontWeight:600, color:t.text }}>Avisos no celular</div>
+        <div style={{ fontSize:12, color:t.muted, marginTop:2, lineHeight:1.45 }}>{text}</div>
+      </div>
+      {(status === "on" || status === "off") && (
+        <Button t={t} size="sm" variant={status === "on" ? "secondary" : "primary"} loading={busy} onClick={toggle} style={{ flexShrink:0 }}>
+          {status === "on" ? "Desativar" : "Ativar"}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 // Sininho do cabeçalho: avisa quando alguém compartilha dívidas com você.
@@ -45,6 +91,8 @@ export function NotificationBell({ t, showToast, onShared, onOpenDebts }) {
     } catch { /* sem a tabela ainda ou sem rede: o sininho só fica sem novidades */ }
   }, [showToast, onShared]);
 
+  useEffect(() => { syncPush(); }, []);
+
   useEffect(() => {
     load();
     const timer = setInterval(() => { if (document.visibilityState === "visible") load(); }, EVERY_MS);
@@ -56,6 +104,7 @@ export function NotificationBell({ t, showToast, onShared, onOpenDebts }) {
   const openList = () => {
     setFreshIds(new Set(items.filter(n => !n.read_at).map(n => n.id)));
     setOpen(true);
+    navigator.clearAppBadge?.().catch(() => {});
     if (unread > 0) {
       setUnread(0);
       setItems(p => p.map(n => n.read_at ? n : { ...n, read_at: new Date().toISOString() }));
@@ -85,6 +134,7 @@ export function NotificationBell({ t, showToast, onShared, onOpenDebts }) {
       {open && (
         <Modal t={t} title="Notificações" icon="bell" onClose={() => setOpen(false)}
           footer={<Button t={t} variant="secondary" onClick={() => setOpen(false)}>Fechar</Button>}>
+          <PushCard t={t} showToast={showToast}/>
           {items.length === 0 ? (
             <div style={{ padding:"24px 0", textAlign:"center", color:t.muted, fontSize:13 }}>
               Nenhuma notificação por enquanto.<br/>Quando alguém compartilhar dívidas com você, aparece aqui.

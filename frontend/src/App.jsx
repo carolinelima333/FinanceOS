@@ -138,6 +138,23 @@ export default function App() {
     if (mobile) setMobileOpen(false);
   }, [mobile]);
 
+  // Tocar num aviso push abre o app na tela de Dívidas (?tela=dividas ou mensagem do service worker)
+  useEffect(() => {
+    const tela = new URLSearchParams(location.search).get("tela");
+    if (tela && MENU.some(m => m.id === tela)) {
+      setScreen(tela);
+      history.replaceState(null, "", location.pathname);
+    }
+    const onMsg = (e) => {
+      if (e.data?.type !== "fos-open") return;
+      const t = new URL(e.data.url, location.origin).searchParams.get("tela");
+      if (t && MENU.some(m => m.id === t)) setScreen(t);
+      refreshDebts();
+    };
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
+  }, [refreshDebts]);
+
   const handleHamburger = () => {
     if (mobile) setMobileOpen(o => !o);
     else setCollapsed(c => !c);

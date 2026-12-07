@@ -49,3 +49,37 @@ self.addEventListener("fetch", (e) => {
     );
   }
 });
+
+// ─── Notificações push (aparecem mesmo com o app fechado) ───
+self.addEventListener("push", (e) => {
+  let data = {};
+  try { data = e.data ? e.data.json() : {}; } catch { data = { title: "FinanceOS", body: e.data?.text() }; }
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(data.title || "FinanceOS", {
+      body: data.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: data.tag || "financeos",
+      renotify: true,
+      data: { url: data.url || "/" },
+    }),
+    // Bolinha com número no ícone do app (quando o aparelho suporta)
+    self.navigator.setAppBadge ? self.navigator.setAppBadge().catch(() => {}) : null,
+  ]));
+});
+
+// Tocar no aviso: abre o app (ou traz o que já está aberto) na tela de Dívidas
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = e.notification.data?.url || "/";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+      if (open) {
+        open.postMessage({ type: "fos-open", url });
+        return open.focus();
+      }
+      return self.clients.openWindow(url);
+    })
+  );
+});

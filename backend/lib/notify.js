@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
+import webpush from "web-push";
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -42,16 +43,44 @@ async function sendEmail(to, { title, body, appUrl }) {
   });
 }
 
-// Cria a notificação no app e manda e-mail. Nunca lança erro: compartilhar não pode
+const pushReady = !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+if (pushReady) {
+  webpush.setVapidDetails(
+    process.env.VAPID_SUBJECT || "mailto:suporte@financeos.app",
+    process.env.VAPID_PUBLIC_KEY,
+    process.env.VAPID_PRIVATE_KEY
+  );
+}
+
+// Push para todos os aparelhos do usuário que ativaram os avisos.
+// Inscrição expirada/cancelada (404/410) é apagada.
+async function sendPush(userId, payload) {
+  if (!pushReady) return;
+  const { data: subs } = await supabase
+    .from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId);
+  await Promise.all((subs ?? []).map(async (s) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        JSON.stringify(payload),
+        { TTL: 24 * 60 * 60, urgency: "high" }
+      );
+    } catch (e) {
+      if (e.statusCode === 404 || e.statusCode === 410) await supabase.from("push_subscriptions").delete().eq("id", s.id);
+      else console.error("Erro ao enviar push:", e.statusCode || e.message);
+    }
+  }));
+}
+
+// Cria a notificação no app, manda push para o celular e e-mail. Nunca lança erro: compartilhar não pode
 // falhar porque a notificação falhou.
 export async function notify({ userId, email, type, title, body, data, appUrl }) {
   const { error } = await supabase.from("notifications").insert([{ user_id: userId, type, title, body, data }]);
   if (error) console.error("Erro ao criar notificação:", error.message);
-  try {
-    await sendEmail(email, { title, body, appUrl });
-  } catch (e) {
-    console.error("Erro ao enviar e-mail de notificação:", e.message);
-  }
+  await Promise.all([
+    sendPush(userId, { title, body, url: "/?tela=dividas", tag: type }).catch((e) => console.error("Erro no push:", e.message)),
+    sendEmail(email, { title, body, appUrl }).catch((e) => console.error("Erro ao enviar e-mail de notificação:", e.message)),
+  ]);
 }
 
 // Endereço do app para o botão do e-mail (APP_URL ou a origem de quem fez a requisição)
