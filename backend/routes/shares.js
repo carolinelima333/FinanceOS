@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { requireAuth } from "../middleware/auth.js";
+import { notify, appUrlFrom } from "../lib/notify.js";
 
 const router   = Router();
 const supabase = createClient(
@@ -80,6 +81,14 @@ router.post("/people", async (req, res) => {
 
   await log(req.user, `Dívidas de ${person} compartilhadas com ${target.email} (${count} atuais e as futuras)`,
     null, { person_name: person, shared_with_email: target.email });
+
+  await notify({
+    userId: target.id, email: target.email, type: "person_shared",
+    title: `${req.user.email} compartilhou as dívidas de ${person} com você`,
+    body: `${count} ${count === 1 ? "dívida já aparece" : "dívidas já aparecem"} na sua lista, e as próximas dívidas de ${person} também vão aparecer automaticamente. Você pode ver, editar e pagar parcelas.`,
+    data: { person_name: person, owner_email: req.user.email },
+    appUrl: appUrlFrom(req),
+  });
 
   res.status(201).json({ shared_with_id: target.id, shared_with_email: target.email, debts: count });
 });

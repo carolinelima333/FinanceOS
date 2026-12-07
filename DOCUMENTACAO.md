@@ -66,7 +66,7 @@ O FinanceOS segue uma arquitetura **Full-Stack SPA com API REST**, dividida em t
 ┌──────────────────────────▼──────────────────────────────────┐
 │                     BACKEND (Node.js)                        │
 │                     Express.js REST API                      │
-│   /auth │ /debts │ /settings │ /audit │ /health             │
+│ /auth │ /debts │ /shares │ /notifications │ /settings │ /audit │
 │         Middleware de Auth (JWT validation)                  │
 └──────────────────────────┬──────────────────────────────────┘
                            │ Supabase JS Client
@@ -234,6 +234,22 @@ Compartilhamento de **todas as dívidas de uma pessoa** ("Para quem" / `for_`) d
 Restrições: `UNIQUE (owner_id, person_name, shared_with_id)` e `owner_id <> shared_with_id`. Índice `debts_user_for_idx` em `debts (user_id, for_)`. A função `public.search_users_by_email(text, uuid)` (`SECURITY DEFINER`, apenas `service_role`) devolve até 5 e-mails cadastrados que começam com o texto digitado, excluindo o próprio usuário — usada no autocomplete.
 
 **Permissões de quem recebe:** visualizar, editar, alterar status e registrar pagamentos. Excluir a dívida e adicionar/remover outras pessoas são exclusivos do dono; o convidado pode apenas sair do compartilhamento.
+
+### Tabela: `notifications`
+
+Notificações dentro do app (sininho do cabeçalho). Criadas pelo backend quando alguém compartilha dívidas com o usuário. Migração: `supabase/migration_notifications.sql`.
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `id` | uuid | PK |
+| `user_id` | uuid | Quem recebe a notificação (FK `auth.users`, `ON DELETE CASCADE`) |
+| `type` | text | `debt_shared` (uma dívida) ou `person_shared` (todas as dívidas de uma pessoa) |
+| `title` / `body` | text | Texto exibido (ex: "eu@email.com compartilhou as dívidas de Bia com você") |
+| `data` | jsonb | Detalhes (`debt_id`, `person_name`, `owner_email`) |
+| `read_at` | timestamptz | Quando foi lida (`null` = não lida) |
+| `created_at` | timestamptz | Data de criação |
+
+RLS: cada usuário só lê as próprias (`notifications_own`). Índice `notifications_user_created_idx (user_id, created_at DESC)`.
 
 ### Tabela: `debt_payments`
 
@@ -491,6 +507,23 @@ Compartilha todas as dívidas (atuais e futuras) de um "Para quem" com um usuár
 #### `DELETE /api/shares/people?person=Bia&userId=<uuid>[&owner=<uuid>]`
 Remove o compartilhamento por pessoa. O dono remove qualquer convidado; o convidado pode sair informando `owner` (id do dono) e o próprio `userId`.
 
+**Notificação de quem recebe:** `POST /api/debts/:id/share` e `POST /api/shares/people` chamam `notify()` (`backend/lib/notify.js`), que cria uma linha em `notifications` para o usuário que recebeu e envia um **e-mail** avisando (com botão "Abrir o FinanceOS"), usando as mesmas variáveis `SMTP_*` do relatório. Sem SMTP configurado, fica só a notificação no app. Falha na notificação ou no e-mail nunca faz o compartilhamento falhar. O link do e-mail usa `APP_URL` ou, se não houver, a origem da requisição.
+
+---
+
+### Notificações — `/api/notifications`
+
+#### `GET /api/notifications`
+Últimas 30 notificações do usuário (mais novas primeiro) e o total de não lidas.
+
+```json
+// Response 200
+{ "items": [ { "id": "uuid", "type": "person_shared", "title": "...", "body": "...", "data": {}, "read_at": null, "created_at": "..." } ], "unread": 1 }
+```
+
+#### `POST /api/notifications/read`
+Marca como lidas. Body `{ "ids": ["uuid", ...] }` (até 100) ou `{}` para marcar todas.
+
 ---
 
 ### Configurações — `/api/settings`
@@ -727,6 +760,7 @@ Log completo e filtrado de todas as ações do usuário.
   - **Vigia de abertura** (script inline no `index.html`): se um arquivo do app não carregar ou o app não montar em 6 s (com a tela visível), apaga o cache e recarrega da rede — no máximo 1 vez por minuto (`fos-boot-retry`). O `ErrorBoundary` marca `window.__fosReady` ao montar
   - Service worker: abre a página da rede, mas se ela demorar mais de 2,5 s usa a cópia guardada (o app nunca fica esperando a rede); e nunca guarda uma resposta HTML no lugar de um arquivo de `/assets/` Só roda em produção
 - `src/lib/install.js` — registra o service worker (somente em produção), guarda o evento `beforeinstallprompt` e expõe o hook `useInstall()` com `mode`: `prompt` (Android/Chrome — abre o instalador nativo), `ios` (instruções do Safari), `manual` (outros celulares — instruções pelo menu) ou `null` (já instalado)
+- **Notificações** (`components/Notifications.jsx` — `NotificationBell`): sininho 🔔 no cabeçalho com contador vermelho de não lidas. Busca `/api/notifications` ao abrir o app, ao voltar para ele e a cada minuto. Notificação nova → aviso na tela ("🔔 fulano compartilhou as dívidas de Bia com você"; ao abrir com várias, um resumo) e recarrega as dívidas em silêncio para as compartilhadas já aparecerem. Tocar no sininho abre a lista (as novas destacadas com "nova") e marca todas como lidas; tocar numa notificação leva para **Dívidas**. Sem a tabela `notifications`, o sininho só fica vazio
 - `InstallButton` (cabeçalho, 📲) e `InstallBanner` (topo do Dashboard no celular, some ao fechar — `localStorage.fos-install-dismissed`), em `components/InstallApp.jsx`
 - `index.html`: `<link rel="manifest">`, `mobile-web-app-capable`, metatags Apple e `viewport-fit=cover`
 
@@ -752,7 +786,7 @@ Componentes reaproveitáveis — use-os em vez de estilos soltos em `<button>`/m
 | `Icon` | Ícones SVG por nome (`dashboard`, `debts`, `plan`, `users`, `trash`, `edit`, `money`, `check`, `alert`, …). Também usado no menu (`MENU[].icon` em `constants.js`) |
 | `Button` | Variantes `primary`, `success`, `danger`, `secondary`, `ghost` e tons suaves `softDanger`/`softSuccess`/`softWarning`/`softInfo`; tamanhos `sm`/`md`/`lg`; `icon`; `loading` (mostra spinner e bloqueia novo clique); `full` |
 | `IconButton` | Botão só com ícone (exige `label` para acessibilidade) |
-| `Modal` | Janela padrão: título, subtítulo, ícone (`tone` para cor), rodapé; fecha com **Esc** ou clique fora; trava a rolagem da página e foca o primeiro campo. No celular vira folha presa embaixo |
+| `Modal` | Janela padrão: título, subtítulo, ícone (`tone` para cor), rodapé; fecha com **Esc** ou clique fora; trava a rolagem da página e foca o primeiro campo. No celular vira folha presa embaixo. Abre via portal no `<body>` (nada do lugar onde é usado, como o cabeçalho com desfoque, pode cortá-la); a fonte do app fica no `body` (`index.html`) para valer também aí |
 | `ConfirmProvider` / `useConfirm()` | Confirmação do próprio app no lugar do `window.confirm`: `if (await confirm({ title, message, confirmLabel, danger:true })) …` |
 
 **Comportamentos de usabilidade:**
@@ -932,11 +966,13 @@ c:\Projetos\financeiro\
 │   ├── middleware/
 │   │   └── auth.js                   # Valida JWT em toda requisição protegida
 │   ├── lib/
-│   │   └── access.js                 # Regras de acesso a dívidas compartilhadas (getAccess, receivedDebts)
+│   │   ├── access.js                 # Regras de acesso a dívidas compartilhadas (getAccess, receivedDebts)
+│   │   └── notify.js                 # notify(): notificação no app + e-mail para quem recebe um compartilhamento
 │   └── routes/
 │       ├── auth.js                   # POST /login, POST /register
 │       ├── debts.js                  # GET/POST/PUT/DELETE /debts, POST /debts/:id/pay, GET /debts/:id/payments + compartilhamento por dívida
 │       ├── shares.js                 # /shares/users (autocomplete) e /shares/people (compartilhar por pessoa)
+│       ├── notifications.js          # GET /notifications, POST /notifications/read
 │       ├── settings.js               # GET/PUT /settings
 │       ├── audit.js                  # GET /audit
 │       └── email.js                  # POST /email/send-report — envio de relatório por e-mail (SMTP)
@@ -987,7 +1023,8 @@ c:\Projetos\financeiro\
     ├── migration_effective_date.sql  # Coluna effective_date em user_settings
     ├── migration_debt_payments.sql   # Tabela debt_payments + RLS (histórico de pagamentos)
     ├── migration_debt_shares.sql     # Compartilhamento de dívidas + autor das alterações
-    └── migration_person_shares.sql   # Compartilhamento por pessoa + busca de e-mails
+    ├── migration_person_shares.sql   # Compartilhamento por pessoa + busca de e-mails
+    └── migration_notifications.sql   # Notificações no app (sininho)
 ```
 
 ---
@@ -1022,6 +1059,9 @@ supabase/migration_debt_shares.sql
 
 -- 6. Compartilhamento por pessoa ("Para quem") e autocomplete de e-mails
 supabase/migration_person_shares.sql
+
+-- 7. Notificações no app (sininho)
+supabase/migration_notifications.sql
 ```
 
 ### 2. Configurar o Backend
@@ -1080,6 +1120,9 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...
 
 # Origem permitida pelo CORS (endereço do frontend)
 CORS_ORIGIN=http://localhost:5173
+
+# Endereço do app usado no botão dos e-mails de notificação (opcional — sem ele usa a origem da requisição)
+APP_URL=https://seu-app.vercel.app
 ```
 
 > **Segurança**: O arquivo `.env` não deve ser versionado. A `SUPABASE_SERVICE_ROLE_KEY` concede acesso total ao banco e deve permanecer exclusivamente no backend.
@@ -1194,6 +1237,10 @@ Cria a tabela `debt_shares` (com RLS e índices), a política `shared_users_read
 ### `migration_person_shares.sql` — Compartilhamento por Pessoa
 
 Cria a tabela `person_shares` (RLS, índices), a política `person_shared_users_read_debts` em `debts`, o índice `debts_user_for_idx` e a função `search_users_by_email` (restrita à `service_role`) usada no autocomplete.
+
+### `migration_notifications.sql` — Notificações
+
+Cria a tabela `notifications` (RLS `notifications_own`, índice `notifications_user_created_idx`). Sem ela, o sininho apenas fica vazio e o compartilhamento continua funcionando.
 
 ---
 

@@ -26,6 +26,7 @@ const AssistantChat = named(() => import("./components/AssistantChat.jsx"), "Ass
 import { SalaryModal }    from "./components/modals/SalaryModal.jsx";
 import { BottomNav }    from "./components/BottomNav.jsx";
 import { InstallButton, InstallBanner } from "./components/InstallApp.jsx";
+import { NotificationBell } from "./components/Notifications.jsx";
 import { Icon }           from "./components/ui/Icon.jsx";
 import { Button, IconButton } from "./components/ui/Button.jsx";
 import { ConfirmProvider } from "./components/ui/Confirm.jsx";
@@ -92,6 +93,9 @@ export default function App() {
       })
       .catch(e => setLoadError(e.message || "Não foi possível carregar seus dados."));
   }, [loadSettings]);
+
+  // Recarrega só as dívidas, em silêncio (ex.: alguém acabou de compartilhar com você)
+  const refreshDebts = useCallback(() => { api.getDebts().then(setDebts).catch(() => {}); }, []);
 
   const handleLogin = useCallback((email) => {
     setAuthed(true);
@@ -322,6 +326,7 @@ export default function App() {
                     : `Salário: ${fmt(salary)}${cashBalance > 0 ? ` · Caixa: ${fmt(cashBalance)}` : ""}${effectiveDate ? ` · desde ${effectiveDate.split("-").reverse().join("/")}` : ""}`)
                 : "⚠ Configurar salário"}
             </button>
+            <NotificationBell t={t} showToast={showToast} onShared={refreshDebts} onOpenDebts={() => handleSetScreen("dividas")}/>
             <IconButton t={t} icon={dark ? "sun" : "moon"} label={dark ? "Usar tema claro" : "Usar tema escuro"} onClick={toggleDark} variant="secondary"/>
           </div>
         </div>

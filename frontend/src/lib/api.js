@@ -57,5 +57,7 @@ export const api = {
   getSettings:  ()                      => request("GET",    "/settings"),
   saveSettings: (salary, cash_balance, effective_date) => request("PUT", "/settings", { salary, cash_balance, effective_date }),
   getAudit:          (limit = 100)                    => request("GET",    `/audit?limit=${limit}`),
+  getNotifications:  ()                               => request("GET",    "/notifications"),
+  readNotifications: (ids)                            => request("POST",   "/notifications/read", ids ? { ids } : {}),
   sendEmailReport:   (to, xlsxBase64, fileName, summary) => request("POST", "/email/send-report", { to, xlsxBase64, fileName, summary }),
 };

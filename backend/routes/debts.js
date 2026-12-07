@@ -2,6 +2,7 @@ import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { requireAuth } from "../middleware/auth.js";
 import { getAccess, receivedDebts } from "../lib/access.js";
+import { notify, appUrlFrom } from "../lib/notify.js";
 
 const router   = Router();
 const supabase = createClient(
@@ -342,6 +343,14 @@ router.post("/:id/share", async (req, res) => {
     `Dívida compartilhada: ${access.debt.creditor} — com ${target.email}`,
     null, { shared_with_email: target.email }
   );
+
+  await notify({
+    userId: target.id, email: target.email, type: "debt_shared",
+    title: `${req.user.email} compartilhou uma dívida com você`,
+    body: `A dívida "${access.debt.creditor}"${access.debt.for_ ? ` (de ${access.debt.for_})` : ""} agora aparece na sua lista de dívidas. Você pode ver, editar e pagar parcelas.`,
+    data: { debt_id: access.debt.id, owner_email: req.user.email },
+    appUrl: appUrlFrom(req),
+  });
 
   res.status(201).json({ shared_with_id: target.id, shared_with_email: target.email });
 });

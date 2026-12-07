@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "./Icon.jsx";
 
 // Modal padrão: fecha com Esc ou clique fora, trava a rolagem da página e foca o conteúdo.
 // No celular vira folha presa embaixo (classes modal-overlay / modal-card no CSS global).
+// Abre direto no <body> (portal): nada do lugar onde foi usado (ex.: cabeçalho com desfoque) a corta.
 export function Modal({ t, title, subtitle, icon, tone, onClose, maxWidth = 440, children, footer, closeOnBackdrop = true }) {
   const card = useRef(null);
 
@@ -17,7 +19,7 @@ export function Modal({ t, title, subtitle, icon, tone, onClose, maxWidth = 440,
     return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
   }, []);
 
-  return (
+  return createPortal(
     <div className="modal-overlay"
       style={{ position:"fixed", inset:0, zIndex:1100, background:"rgba(2,6,16,0.7)", backdropFilter:"blur(6px)", display:"flex", alignItems:"center", justifyContent:"center", padding:20, animation:"fadeIn 0.15s ease" }}
       onMouseDown={e => closeOnBackdrop && e.target === e.currentTarget && onClose?.()}>
@@ -45,6 +47,7 @@ export function Modal({ t, title, subtitle, icon, tone, onClose, maxWidth = 440,
         {children}
         {footer && <div style={{ display:"flex", gap:10, marginTop:20, justifyContent:"flex-end", flexWrap:"wrap" }}>{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
