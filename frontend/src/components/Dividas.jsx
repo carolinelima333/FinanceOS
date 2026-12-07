@@ -209,7 +209,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
               Por pessoa
             </button>
           </div>
-          <Button t={t} variant="primary" size="lg" icon="plus" onClick={() => setShowAdd(true)}>Adicionar dívida</Button>
+          <Button t={t} variant="primary" icon="plus" onClick={() => setShowAdd(true)}>Adicionar dívida</Button>
         </div>
       </div>
 

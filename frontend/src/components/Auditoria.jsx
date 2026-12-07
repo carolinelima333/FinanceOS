@@ -118,14 +118,14 @@ export function Auditoria({ t }) {
               </div>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8 }}>
-                  <div style={{ fontSize:13, color:t.text, fontWeight:500, lineHeight:1.4 }}>{log.description}</div>
+                  <div style={{ fontSize:13, color:t.text, fontWeight:500, lineHeight:1.4, minWidth:0, overflowWrap:"anywhere" }}>{log.description}</div>
                   <span style={{
                     fontSize:10, padding:"2px 8px", borderRadius:20,
                     background:cfg.bg, color:cfg.color, fontWeight:600,
                     whiteSpace:"nowrap", flexShrink:0,
                   }}>{cfg.label}</span>
                 </div>
-                <div style={{ fontSize:11, color:t.muted, marginTop:3 }}>
+                <div style={{ fontSize:11, color:t.muted, marginTop:3, overflowWrap:"anywhere" }}>
                   {fmtDate(log.created_at)}
                   {log.actor_email && (
                     <> · por <span style={{ color: log.by_me ? t.muted : "#0EA5E9", fontWeight: log.by_me ? 400 : 600 }}>

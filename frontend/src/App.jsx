@@ -215,10 +215,15 @@ export default function App() {
           .debt-actions { gap:8px !important; }
           .debt-actions button { min-height:40px; font-size:13px !important; padding:8px 12px !important; border-radius:10px !important; }
           .debt-actions > button:first-child { flex:1 1 100%; }
+          /* Editar, Compartilhar, Negociar, Quitar: grade alinhada abaixo de "Pagar" */
+          .debt-actions > div { width:100%; justify-content:flex-start !important; gap:8px !important; }
+          .debt-actions > div > button { flex:1 1 0; justify-content:center; }
+          .debt-actions > div > button:nth-child(-n+2) { flex:1 1 calc(50% - 4px); }
+          .debt-actions > div > button[aria-label] { flex:0 0 44px; }
           /* Cabeçalho da tela empilhado e "Para quem" com rolagem lateral */
           .page-head { flex-direction:column; align-items:stretch !important; }
-          .page-head > div:last-child { justify-content:space-between; }
-          .page-head > div:last-child > button:last-child { flex:1; justify-content:center; }
+          .page-head > div:last-child { justify-content:space-between; flex-wrap:wrap; gap:8px !important; }
+          .page-head > div:last-child > button:last-child { margin-left:auto; }
           .chips-scroll { flex-wrap:nowrap !important; overflow-x:auto; scrollbar-width:none; margin-right:-16px; padding-right:16px; padding-bottom:2px; }
           .chips-scroll::-webkit-scrollbar { display:none; }
           .chips-scroll > * { flex-shrink:0; }
@@ -227,7 +232,6 @@ export default function App() {
           .filter-bar::-webkit-scrollbar { display:none; }
           .filter-bar > * { flex-shrink:0; }
           .filter-bar input { min-width:220px !important; }
-          .page-head > div:last-child > button:last-child { padding:12px 16px !important; }
           .share-row { flex-wrap:wrap; }
           .share-row > button { width:100%; padding:12px !important; }
         }

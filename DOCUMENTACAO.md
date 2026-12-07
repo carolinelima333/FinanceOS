@@ -720,7 +720,10 @@ Log completo e filtrado de todas as ações do usuário.
 - `BottomNav` — barra inferior fixa com Início, Dívidas, Planejar, Arquivo e "Mais" (abre o menu lateral)
 - Áreas seguras (`env(safe-area-inset-*)`) no cabeçalho, menu lateral, barra inferior, toast e botão do assistente — o conteúdo não fica sob o entalhe/barra do sistema no app instalado
 - Modais (`.modal-overlay` / `.modal-card`) viram folha presa embaixo, com a largura toda
-- Campos com fonte de 16px (evita o zoom automático do iPhone)
+- Campos com fonte de 16px (evita o zoom automático do iPhone) — regra global em `index.html`, vale também na tela de login; o viewport usa `maximum-scale=1` e o `body` não rola na horizontal
+- Ações da dívida: "Pagar parcela" na largura toda; abaixo, Editar | Compartilhar e Negociar | Quitar | 🗑 em grade alinhada
+- Botão "Adicionar dívida" em tamanho normal, na mesma linha de Lista / Por pessoa
+- Auditoria: descrições e e-mails longos quebram de linha (`overflow-wrap:anywhere`) sem empurrar o selo para fora do card
 - Ações das dívidas (`.debt-actions`) com botões de 40px de altura; "Pagar parcela" na largura toda
 - Filtros (`.filter-bar`) e "Para quem" (`.chips-scroll`) em uma linha com rolagem lateral; cabeçalho da tela (`.page-head`) empilhado
 - Cards de números (`.grid-stat`) em 2 colunas até 480px

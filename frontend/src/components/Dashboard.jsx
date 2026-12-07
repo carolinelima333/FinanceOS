@@ -56,7 +56,7 @@ export function Dashboard({ debts, t, salary = 0, cashBalance = 0 }) {
       )}
 
       <div className="grid-stat" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(175px,1fr))", gap:14, marginBottom:22 }}>
-        <StatCard icon="wallet" label="Salário mensal"     value={salary > 0 ? fmt(salary) : "—"} sub={salary > 0 ? "clique no header para editar" : "configure no header"} color="#10B981" t={t} />
+        <StatCard icon="wallet" label="Salário mensal"     value={salary > 0 ? fmt(salary) : "—"} sub={salary > 0 ? "edite no topo" : "configure no header"} color="#10B981" t={t} />
         <StatCard icon="trendDown" label="Total em dívidas"   value={totalD > 0 ? fmtK(totalD) : "—"} sub={overdueTotal > 0 ? `+${fmtK(overdueTotal)} atrasado` : "valor total"} color="#EF4444" t={t} />
         <StatCard icon="gauge" label="Comprometimento"    value={salary > 0 ? pct+"%" : "—"} sub={pct>100?"Acima de 100% da renda":"da renda"} color={pct>100?"#EF4444":"#F59E0B"} t={t} />
         <StatCard icon="calendar" label="Próx. vencimento"   value={nextDue ? `Dia ${nextDue.due}` : "—"} sub={nextDue ? nextDue.creditor : "sem vencimento cadastrado"} color="#6366F1" t={t} />
