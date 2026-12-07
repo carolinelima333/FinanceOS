@@ -18,17 +18,26 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="FinanceOS" />
 
+    <script>
+      try { if (localStorage.getItem("fos-dark") === "0") document.documentElement.classList.add("light"); } catch (e) {}
+    </script>
     <style>
       *, *::before, *::after { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; min-height: 100%; }
       html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       body { overflow-x: hidden; }
+      /* Fundo do tema desde o primeiro quadro: ao abrir/recarregar nunca pisca branco */
+      html, body { background: #060C18; }
+      html.light, html.light body { background: #F0F4F8; }
+      .boot { min-height: 100dvh; display: flex; align-items: center; justify-content: center; }
+      .boot i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(99,102,241,.25); border-top-color: #6366F1; animation: boot-spin .8s linear infinite; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
       /* Campos com 16px no celular (inclusive no login): evita o zoom automático do iPhone */
       @media (max-width: 768px) { input, select, textarea { font-size: 16px !important; } }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" aria-label="Carregando"><i></i></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -10,8 +10,10 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
+    // Apaga caches antigos, mas mantém o da versão anterior: quem ainda está com a
+    // página antiga aberta continua achando os arquivos dela até recarregar
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).slice(0, -1).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

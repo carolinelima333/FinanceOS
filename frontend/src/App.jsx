@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { isChunkError, recoverFromStaleBuild } from "./lib/update.js";
 import { TH, MENU, fmt } from "./constants.js";
 import { api } from "./lib/api.js";
 import { getToken, getEmail, saveSession, clearSession } from "./lib/session.js";
@@ -7,7 +8,13 @@ import { Sidebar }      from "./components/Sidebar.jsx";
 import { BrandLogo }    from "./components/shared/BrandLogo.jsx";
 import { Toast }        from "./components/Toast.jsx";
 // Telas carregadas sob demanda: só baixa o código da tela quando ela é aberta
-const named = (load, name) => lazy(() => load().then(m => ({ default: m[name] })));
+// Se o arquivo da tela sumiu (versão nova publicada), recarrega o app em vez de deixar a tela em branco
+const named = (load, name) => lazy(() => load()
+  .then(m => ({ default: m[name] }))
+  .catch(err => {
+    if (isChunkError(err) && recoverFromStaleBuild()) return new Promise(() => {}); // segura até recarregar
+    throw err;
+  }));
 const Dashboard    = named(() => import("./components/Dashboard.jsx"),    "Dashboard");
 const Dividas      = named(() => import("./components/Dividas.jsx"),      "Dividas");
 const Planejamento = named(() => import("./components/Planejamento.jsx"), "Planejamento");
@@ -101,6 +108,9 @@ export default function App() {
     setUserEmail("");
     setScreen("dashboard");
   }, []);
+
+  // Mantém o fundo da página (index.html) no mesmo tema: sem faixa branca ao rolar ou recarregar
+  useEffect(() => { document.documentElement.classList.toggle("light", !dark); }, [dark]);
 
   const toggleDark = () => {
     const nd = !dark;

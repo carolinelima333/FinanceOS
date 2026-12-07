@@ -42,8 +42,24 @@ async function check() {
   } catch { /* offline ou falha momentânea: tenta na próxima */ }
 }
 
+// Arquivo de uma tela não carregou (o deploy novo apagou os arquivos da versão antiga):
+// recarrega para pegar a versão nova. No máximo uma vez a cada 30 s, para nunca entrar em laço.
+export function isChunkError(err) {
+  return /dynamically imported module|Importing a module script failed|error loading dynamically|Failed to fetch|ChunkLoadError|Unable to preload/i
+    .test(String(err?.message || err));
+}
+
+export function recoverFromStaleBuild() {
+  const last = Number(sessionStorage.getItem("fos-chunk-reload") || 0);
+  if (Date.now() - last < 30 * 1000) return false;
+  sessionStorage.setItem("fos-chunk-reload", String(Date.now()));
+  location.reload();
+  return true;
+}
+
 export function startAutoUpdate() {
   if (!import.meta.env.PROD) return;
+  window.addEventListener("vite:preloadError", (e) => { if (recoverFromStaleBuild()) e.preventDefault(); });
   setTimeout(check, 5000);
   setInterval(() => { if (document.visibilityState === "visible") check(); }, EVERY_MS);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
