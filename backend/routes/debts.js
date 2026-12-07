@@ -62,22 +62,66 @@ function validateDebtFields(body) {
   return errors;
 }
 
-async function log(user_id, action, entity, entity_id, description, old_value, new_value) {
-  await supabase.from("audit_log").insert([
-    { user_id, action, entity, entity_id, description, old_value: old_value ?? null, new_value: new_value ?? null },
-  ]);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function log(user, action, entity, entity_id, description, old_value, new_value) {
+  await supabase.from("audit_log").insert([{
+    user_id: user.id, actor_email: user.email ?? null,
+    action, entity, entity_id, description,
+    old_value: old_value ?? null, new_value: new_value ?? null,
+  }]);
+}
+
+// Retorna { debt, isOwner } se o usuário é dono ou tem a dívida compartilhada; senão null
+async function getAccess(debtId, userId) {
+  const { data: debt } = await supabase
+    .from("debts").select("*").eq("id", debtId).maybeSingle();
+  if (!debt) return null;
+  if (debt.user_id === userId) return { debt, isOwner: true };
+
+  const { data: share } = await supabase
+    .from("debt_shares").select("id")
+    .eq("debt_id", debtId).eq("shared_with_id", userId).maybeSingle();
+  return share ? { debt, isOwner: false } : null;
 }
 
 router.use(requireAuth);
 
 router.get("/", async (req, res) => {
-  const { data, error } = await supabase
-    .from("debts")
-    .select("*")
-    .eq("user_id", req.user.id)
-    .order("created_at", { ascending: true });
+  const me = req.user.id;
+
+  const { data: own, error } = await supabase
+    .from("debts").select("*").eq("user_id", me);
   if (error) return res.status(500).json({ error: "Erro ao buscar dívidas" });
-  res.json(data);
+
+  const { data: received, error: recvErr } = await supabase
+    .from("debt_shares").select("debt_id, owner_email").eq("shared_with_id", me);
+  if (recvErr) return res.status(500).json({ error: "Erro ao buscar dívidas compartilhadas" });
+
+  let shared = [];
+  if (received.length) {
+    const { data, error: shErr } = await supabase
+      .from("debts").select("*").in("id", received.map(r => r.debt_id));
+    if (shErr) return res.status(500).json({ error: "Erro ao buscar dívidas compartilhadas" });
+    const ownerOf = Object.fromEntries(received.map(r => [r.debt_id, r.owner_email]));
+    shared = data.map(d => ({ ...d, is_owner: false, owner_email: ownerOf[d.id], shared_with: [] }));
+  }
+
+  // Para as dívidas próprias, lista com quem cada uma está compartilhada
+  const sharedWith = {};
+  if (own.length) {
+    const { data: given } = await supabase
+      .from("debt_shares").select("debt_id, shared_with_email")
+      .in("debt_id", own.map(d => d.id));
+    for (const g of given ?? []) (sharedWith[g.debt_id] ??= []).push(g.shared_with_email);
+  }
+
+  const all = [
+    ...own.map(d => ({ ...d, is_owner: true, owner_email: req.user.email, shared_with: sharedWith[d.id] ?? [] })),
+    ...shared,
+  ].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+  res.json(all);
 });
 
 router.post("/", async (req, res) => {
@@ -87,7 +131,7 @@ router.post("/", async (req, res) => {
   if (!req.body?.creditor?.trim())
     return res.status(400).json({ error: "Nome do credor é obrigatório" });
 
-  const payload = { user_id: req.user.id };
+  const payload = { user_id: req.user.id, updated_by_email: req.user.email, updated_at: new Date().toISOString() };
   for (const key of ALLOWED) {
     if (req.body[key] !== undefined) payload[key] = req.body[key];
   }
@@ -100,12 +144,12 @@ router.post("/", async (req, res) => {
   if (error) return res.status(500).json({ error: "Erro ao criar dívida" });
 
   await log(
-    req.user.id, "CRIAR", "divida", data.id,
+    req.user, "CRIAR", "divida", data.id,
     `Dívida criada: ${data.creditor} — ${fmt(data.monthly)}/mês · ${data.ti} parcelas`,
     null, data
   );
 
-  res.status(201).json(data);
+  res.status(201).json({ ...data, is_owner: true, owner_email: req.user.email, shared_with: [] });
 });
 
 router.put("/:id", async (req, res) => {
@@ -115,14 +159,11 @@ router.put("/:id", async (req, res) => {
   const errors = validateDebtFields(req.body ?? {});
   if (errors.length) return res.status(400).json({ error: errors[0] });
 
-  const { data: old } = await supabase
-    .from("debts")
-    .select("*")
-    .eq("id", req.params.id)
-    .eq("user_id", req.user.id)
-    .single();
+  const access = await getAccess(req.params.id, req.user.id);
+  if (!access) return res.status(404).json({ error: "Dívida não encontrada" });
+  const old = access.debt;
 
-  const updates = {};
+  const updates = { updated_by_email: req.user.email, updated_at: new Date().toISOString() };
   for (const key of ALLOWED) {
     if (req.body[key] !== undefined) updates[key] = req.body[key];
   }
@@ -131,18 +172,17 @@ router.put("/:id", async (req, res) => {
     .from("debts")
     .update(updates)
     .eq("id", req.params.id)
-    .eq("user_id", req.user.id)
     .select()
     .single();
   if (error) return res.status(500).json({ error: "Erro ao atualizar dívida" });
   if (!data)  return res.status(404).json({ error: "Dívida não encontrada" });
 
-  const changes = Object.keys(updates)
-    .filter(k => old && String(old[k]) !== String(updates[k]))
+  const changes = ALLOWED
+    .filter(k => updates[k] !== undefined && String(old[k]) !== String(updates[k]))
     .join(", ");
 
   await log(
-    req.user.id, "EDITAR", "divida", data.id,
+    req.user, "EDITAR", "divida", data.id,
     `Dívida editada: ${data.creditor} — ${fmt(data.monthly)}/mês${changes ? ` (${changes})` : ""}`,
     old, data
   );
@@ -154,19 +194,13 @@ router.get("/:id/payments", async (req, res) => {
   if (!UUID_RE.test(req.params.id))
     return res.status(400).json({ error: "ID inválido" });
 
-  const { data: debt } = await supabase
-    .from("debts")
-    .select("id")
-    .eq("id", req.params.id)
-    .eq("user_id", req.user.id)
-    .single();
-  if (!debt) return res.status(404).json({ error: "Dívida não encontrada" });
+  const access = await getAccess(req.params.id, req.user.id);
+  if (!access) return res.status(404).json({ error: "Dívida não encontrada" });
 
   const { data, error } = await supabase
     .from("debt_payments")
     .select("*")
     .eq("debt_id", req.params.id)
-    .eq("user_id", req.user.id)
     .order("paid_at", { ascending: true });
   if (error) return res.status(500).json({ error: "Erro ao buscar histórico de pagamentos" });
 
@@ -177,13 +211,9 @@ router.post("/:id/pay", async (req, res) => {
   if (!UUID_RE.test(req.params.id))
     return res.status(400).json({ error: "ID inválido" });
 
-  const { data: debt } = await supabase
-    .from("debts")
-    .select("*")
-    .eq("id", req.params.id)
-    .eq("user_id", req.user.id)
-    .single();
-  if (!debt) return res.status(404).json({ error: "Dívida não encontrada" });
+  const access = await getAccess(req.params.id, req.user.id);
+  if (!access) return res.status(404).json({ error: "Dívida não encontrada" });
+  const debt = access.debt;
   if (debt.rem <= 0) return res.status(400).json({ error: "Não há parcelas restantes para pagar" });
 
   const nRem    = debt.rem - 1;
@@ -192,19 +222,21 @@ router.post("/:id/pay", async (req, res) => {
   const nStatus = nRem === 0 ? "paid" : debt.status;
   const paidAt  = new Date().toISOString();
 
+  // Condição em "paid" evita registrar duas vezes a mesma parcela em pagamentos simultâneos
   const { data: updated, error } = await supabase
     .from("debts")
-    .update({ rem:nRem, total:nTotal, paid:nPaid, status:nStatus })
+    .update({ rem:nRem, total:nTotal, paid:nPaid, status:nStatus, updated_by_email:req.user.email, updated_at:paidAt })
     .eq("id", req.params.id)
-    .eq("user_id", req.user.id)
+    .eq("paid", debt.paid)
     .select()
-    .single();
-  if (error) return res.status(500).json({ error: "Erro ao registrar pagamento" });
+    .maybeSingle();
+  if (error)    return res.status(500).json({ error: "Erro ao registrar pagamento" });
+  if (!updated) return res.status(409).json({ error: "A dívida foi alterada por outra pessoa. Atualize a página e tente de novo." });
 
   const { data: payment, error: payError } = await supabase
     .from("debt_payments")
     .insert([{
-      user_id: req.user.id, debt_id: req.params.id,
+      user_id: req.user.id, paid_by_email: req.user.email, debt_id: req.params.id,
       installment_number: nPaid, amount: debt.monthly, paid_at: paidAt,
     }])
     .select()
@@ -212,7 +244,7 @@ router.post("/:id/pay", async (req, res) => {
   if (payError) return res.status(500).json({ error: "Erro ao registrar histórico de pagamento" });
 
   await log(
-    req.user.id, "PAGAR", "divida", updated.id,
+    req.user, "PAGAR", "divida", updated.id,
     `Parcela ${nPaid}/${debt.ti || (debt.rem + debt.paid)} paga: ${debt.creditor} — ${fmt(debt.monthly)}${nRem === 0 ? " (QUITADA)" : ""}`,
     { paid: debt.paid, rem: debt.rem, total: debt.total, status: debt.status },
     { paid: updated.paid, rem: updated.rem, total: updated.total, status: updated.status }
@@ -225,12 +257,11 @@ router.delete("/:id", async (req, res) => {
   if (!UUID_RE.test(req.params.id))
     return res.status(400).json({ error: "ID inválido" });
 
-  const { data: old } = await supabase
-    .from("debts")
-    .select("*")
-    .eq("id", req.params.id)
-    .eq("user_id", req.user.id)
-    .single();
+  const access = await getAccess(req.params.id, req.user.id);
+  if (!access) return res.status(404).json({ error: "Dívida não encontrada" });
+  if (!access.isOwner)
+    return res.status(403).json({ error: "Somente quem criou a dívida pode excluí-la" });
+  const old = access.debt;
 
   const { error } = await supabase
     .from("debts")
@@ -240,9 +271,96 @@ router.delete("/:id", async (req, res) => {
   if (error) return res.status(500).json({ error: "Erro ao excluir dívida" });
 
   await log(
-    req.user.id, "EXCLUIR", "divida", req.params.id,
-    `Dívida excluída: ${old?.creditor ?? "?"} — ${fmt(old?.monthly ?? 0)}/mês · ${old?.rem ?? 0} parcelas restantes`,
+    req.user, "EXCLUIR", "divida", req.params.id,
+    `Dívida excluída: ${old.creditor} — ${fmt(old.monthly)}/mês · ${old.rem} parcelas restantes`,
     old, null
+  );
+
+  res.json({ ok: true });
+});
+
+// ─── Compartilhamento ─────────────────────────────────────────────
+
+router.get("/:id/shares", async (req, res) => {
+  if (!UUID_RE.test(req.params.id))
+    return res.status(400).json({ error: "ID inválido" });
+
+  const access = await getAccess(req.params.id, req.user.id);
+  if (!access) return res.status(404).json({ error: "Dívida não encontrada" });
+
+  const { data, error } = await supabase
+    .from("debt_shares")
+    .select("shared_with_id, shared_with_email, owner_email, created_at")
+    .eq("debt_id", req.params.id)
+    .order("created_at", { ascending: true });
+  if (error) return res.status(500).json({ error: "Erro ao buscar compartilhamentos" });
+
+  res.json({ is_owner: access.isOwner, me: req.user.id, shares: data });
+});
+
+router.post("/:id/share", async (req, res) => {
+  if (!UUID_RE.test(req.params.id))
+    return res.status(400).json({ error: "ID inválido" });
+
+  const email = req.body?.email;
+  if (typeof email !== "string" || !EMAIL_RE.test(email.trim()) || email.length > 254)
+    return res.status(400).json({ error: "Informe um e-mail válido" });
+
+  const access = await getAccess(req.params.id, req.user.id);
+  if (!access) return res.status(404).json({ error: "Dívida não encontrada" });
+  if (!access.isOwner)
+    return res.status(403).json({ error: "Somente quem criou a dívida pode compartilhá-la" });
+
+  const { data: found, error: findErr } = await supabase.rpc("find_user_by_email", { p_email: email.trim() });
+  if (findErr) return res.status(500).json({ error: "Erro ao buscar usuário" });
+  const target = found?.[0];
+  if (!target)
+    return res.status(404).json({ error: "Nenhum usuário cadastrado com este e-mail" });
+  if (target.id === req.user.id)
+    return res.status(400).json({ error: "Você não pode compartilhar com você mesmo" });
+
+  const { error } = await supabase.from("debt_shares").insert([{
+    debt_id: req.params.id,
+    owner_id: req.user.id, owner_email: req.user.email,
+    shared_with_id: target.id, shared_with_email: target.email,
+  }]);
+  if (error?.code === "23505")
+    return res.status(409).json({ error: "Esta dívida já está compartilhada com esse usuário" });
+  if (error) return res.status(500).json({ error: "Erro ao compartilhar dívida" });
+
+  await log(
+    req.user, "COMPARTILHAR", "divida", req.params.id,
+    `Dívida compartilhada: ${access.debt.creditor} — com ${target.email}`,
+    null, { shared_with_email: target.email }
+  );
+
+  res.status(201).json({ shared_with_id: target.id, shared_with_email: target.email });
+});
+
+// Dono remove qualquer pessoa; convidado pode remover a si mesmo
+router.delete("/:id/share/:userId", async (req, res) => {
+  if (!UUID_RE.test(req.params.id) || !UUID_RE.test(req.params.userId))
+    return res.status(400).json({ error: "ID inválido" });
+
+  const access = await getAccess(req.params.id, req.user.id);
+  if (!access) return res.status(404).json({ error: "Dívida não encontrada" });
+  if (!access.isOwner && req.params.userId !== req.user.id)
+    return res.status(403).json({ error: "Sem permissão para remover este compartilhamento" });
+
+  const { data: removed, error } = await supabase
+    .from("debt_shares")
+    .delete()
+    .eq("debt_id", req.params.id)
+    .eq("shared_with_id", req.params.userId)
+    .select("shared_with_email")
+    .maybeSingle();
+  if (error)    return res.status(500).json({ error: "Erro ao remover compartilhamento" });
+  if (!removed) return res.status(404).json({ error: "Compartilhamento não encontrado" });
+
+  await log(
+    req.user, "COMPARTILHAR", "divida", req.params.id,
+    `Compartilhamento removido: ${access.debt.creditor} — ${removed.shared_with_email}`,
+    { shared_with_email: removed.shared_with_email }, null
   );
 
   res.json({ ok: true });

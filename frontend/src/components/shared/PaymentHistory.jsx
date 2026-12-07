@@ -45,7 +45,7 @@ export function PaymentHistory({ debtId, t }) {
               {payments.map(p => (
                 <div key={p.id} style={{ display:"flex", justifyContent:"space-between", fontSize:12 }}>
                   <span style={{ color:t.text }}>Parcela {p.installment_number}</span>
-                  <span style={{ color:t.muted }}>{fmtWhen(p.paid_at)}</span>
+                  <span style={{ color:t.muted }}>{fmtWhen(p.paid_at)}{p.paid_by_email ? ` · ${p.paid_by_email}` : ""}</span>
                   <span style={{ color:"#10B981", fontWeight:600 }}>{fmt(p.amount)}</span>
                 </div>
               ))}

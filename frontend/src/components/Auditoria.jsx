@@ -7,8 +7,9 @@ const ACTION_CFG = {
   EDITAR:  { icon:"✏️", color:"#6366F1", bg:"rgba(99,102,241,0.12)",  label:"Editado"   },
   PAGAR:   { icon:"💵", color:"#10B981", bg:"rgba(16,185,129,0.12)",  label:"Pagamento" },
   EXCLUIR: { icon:"🗑️", color:"#EF4444", bg:"rgba(239,68,68,0.12)",   label:"Excluído"  },
+  COMPARTILHAR: { icon:"👥", color:"#0EA5E9", bg:"rgba(14,165,233,0.12)", label:"Compartilhado" },
   SALARIO: { icon:"💰", color:"#F59E0B", bg:"rgba(245,158,11,0.12)",  label:"Salário"   },
-  RESERVA: { icon:"🏦", color:"#0EA5E9", bg:"rgba(14,165,233,0.12)",  label:"Reserva"   },
+  RESERVA: { icon:"🏦", color:"#8B5CF6", bg:"rgba(139,92,246,0.12)",  label:"Reserva"   },
 };
 
 function fmtDate(iso) {
@@ -34,7 +35,7 @@ export function Auditoria({ t }) {
 
   useEffect(() => { setPage(1); }, [filter]);
 
-  const filters = ["TODOS","CRIAR","EDITAR","PAGAR","EXCLUIR","SALARIO","RESERVA"];
+  const filters = ["TODOS",...Object.keys(ACTION_CFG)];
   const visible = filter === "TODOS" ? logs : logs.filter(l => l.action === filter);
   const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const pageItems  = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -46,7 +47,7 @@ export function Auditoria({ t }) {
     <div>
       <SectionTitle title="Auditoria" sub="Histórico completo de todas as alterações" t={t} />
 
-      <div className="grid-stat" style={{ display:"grid", gridTemplateColumns:"repeat(6,1fr)", gap:12, marginBottom:22 }}>
+      <div className="grid-stat" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))", gap:12, marginBottom:22 }}>
         {Object.entries(ACTION_CFG).map(([key, cfg]) => (
           <div key={key} style={{ background:t.card, border:`1px solid ${t.border}`, borderRadius:12, padding:"14px 16px", borderTop:`2px solid ${cfg.color}` }}>
             <div style={{ fontSize:20, marginBottom:4 }}>{cfg.icon}</div>
@@ -108,7 +109,14 @@ export function Auditoria({ t }) {
                     whiteSpace:"nowrap", flexShrink:0,
                   }}>{cfg.label}</span>
                 </div>
-                <div style={{ fontSize:11, color:t.muted, marginTop:3 }}>{fmtDate(log.created_at)}</div>
+                <div style={{ fontSize:11, color:t.muted, marginTop:3 }}>
+                  {fmtDate(log.created_at)}
+                  {log.actor_email && (
+                    <> · por <span style={{ color: log.by_me ? t.muted : "#0EA5E9", fontWeight: log.by_me ? 400 : 600 }}>
+                      {log.by_me ? "você" : log.actor_email}
+                    </span></>
+                  )}
+                </div>
               </div>
             </div>
           );

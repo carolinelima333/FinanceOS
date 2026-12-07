@@ -70,6 +70,7 @@ router.put("/", async (req, res) => {
   if (!old || Number(old.salary) !== salary || old.effective_date !== effective_date) {
     logs.push({
       user_id:     req.user.id,
+      actor_email: req.user.email,
       action:      "SALARIO",
       entity:      "salario",
       description: `Salário atualizado: ${fmt(old?.salary ?? 0)} → ${fmt(salary)} · Vigência: ${fmtDate(effective_date)}`,
@@ -80,6 +81,7 @@ router.put("/", async (req, res) => {
   if (!old || Number(old.cash_balance) !== cash_balance) {
     logs.push({
       user_id:     req.user.id,
+      actor_email: req.user.email,
       action:      "RESERVA",
       entity:      "reserva",
       description: `Reserva atualizada: ${fmt(old?.cash_balance ?? 0)} → ${fmt(cash_balance)} · Vigência: ${fmtDate(effective_date)}`,

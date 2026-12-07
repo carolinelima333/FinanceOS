@@ -184,7 +184,7 @@ function ArchivedRow({ d, t, reactivate, del }) {
         </div>
         <div style={{ display:"flex", gap:6, flexShrink:0 }}>
           <button onClick={() => reactivate(d)} title="Reabrir na Gestão de Dívidas" style={{ padding:"7px 12px", borderRadius:8, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:11, background:"transparent", color:t.muted, fontFamily:"inherit", whiteSpace:"nowrap" }}>↩ Reabrir</button>
-          <button onClick={() => del(d.id, d.creditor)} style={{ padding:"7px 12px", borderRadius:8, border:"none", cursor:"pointer", fontSize:11, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>
+          {d.is_owner !== false && <button onClick={() => del(d.id, d.creditor)} style={{ padding:"7px 12px", borderRadius:8, border:"none", cursor:"pointer", fontSize:11, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>}
         </div>
       </div>
       <div style={{ marginTop:12 }}>
@@ -311,7 +311,7 @@ function PersonArchivedCard({ d, t, accent, reactivate, del }) {
       {/* Ações */}
       <div style={{ display:"flex", gap:6 }}>
         <button onClick={() => reactivate(d)} title="Reabrir na Gestão de Dívidas" style={{ flex:1, padding:"8px 10px", borderRadius:9, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:12, background:"transparent", color:t.muted, fontFamily:"inherit", whiteSpace:"nowrap" }}>↩ Reabrir</button>
-        <button onClick={() => del(d.id, d.creditor)} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>
+        {d.is_owner !== false && <button onClick={() => del(d.id, d.creditor)} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>}
       </div>
 
       <PaymentHistory debtId={d.id} t={t} />

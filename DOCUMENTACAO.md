@@ -200,8 +200,26 @@ Armazena todas as dívidas dos usuários.
 | `priority` | text | Prioridade: `Alta`, `Média`, `Baixa` |
 | `note` | text | Anotações livres do usuário |
 | `created_at` | timestamptz | Data de criação do registro |
+| `updated_by_email` | text | E-mail de quem fez a última alteração (criação, edição ou pagamento) |
+| `updated_at` | timestamptz | Momento da última alteração |
 
 **Índice**: `debts_user_id_idx` em `user_id` para performance.
+
+### Tabela: `debt_shares`
+
+Compartilhamento de uma dívida do dono (`owner_id`) com outro usuário cadastrado (`shared_with_id`). Migração: `supabase/migration_debt_shares.sql`.
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `id` | uuid | PK |
+| `debt_id` | uuid | FK para `debts` (`ON DELETE CASCADE`) |
+| `owner_id` / `owner_email` | uuid / text | Dono da dívida (quem compartilhou) |
+| `shared_with_id` / `shared_with_email` | uuid / text | Usuário que recebeu o acesso |
+| `created_at` | timestamptz | Data do compartilhamento |
+
+Restrições: `UNIQUE (debt_id, shared_with_id)` e `owner_id <> shared_with_id`. A função `public.find_user_by_email(text)` (`SECURITY DEFINER`, executável apenas pela `service_role`) localiza o usuário em `auth.users` pelo e-mail.
+
+**Permissões de quem recebe:** visualizar, editar, alterar status e registrar pagamentos. Excluir a dívida e adicionar/remover outras pessoas são exclusivos do dono; o convidado pode apenas sair do compartilhamento.
 
 ### Tabela: `debt_payments`
 
@@ -215,6 +233,7 @@ Histórico imutável de cada parcela paga — registra a data e horário exatos 
 | `installment_number` | integer | Número da parcela paga (equivale ao `paid` da dívida no momento do pagamento) |
 | `amount` | numeric | Valor pago (igual ao `monthly` da dívida no momento do pagamento) |
 | `paid_at` | timestamptz | Data e horário exatos do pagamento (gerado pelo servidor) |
+| `paid_by_email` | text | E-mail de quem registrou o pagamento (`user_id` também passa a ser o autor) |
 
 **Índices**: `debt_payments_debt_id_idx` em `debt_id` e `debt_payments_user_id_idx` em `user_id`.
 
@@ -237,8 +256,9 @@ Histórico imutável de todas as ações do usuário.
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `id` | uuid | PK |
-| `user_id` | uuid | FK para `auth.users` |
-| `action` | text | Tipo de ação: `CRIAR`, `EDITAR`, `PAGAR`, `EXCLUIR`, `SALARIO`, `RESERVA` |
+| `user_id` | uuid | FK para `auth.users` — **autor** da ação |
+| `actor_email` | text | E-mail do autor da ação |
+| `action` | text | Tipo de ação: `CRIAR`, `EDITAR`, `PAGAR`, `EXCLUIR`, `COMPARTILHAR`, `SALARIO`, `RESERVA` |
 | `entity` | text | Entidade afetada: `divida`, `salario`, `reserva` |
 | `entity_id` | uuid | ID da entidade modificada |
 | `description` | text | Descrição legível por humanos |
@@ -246,7 +266,7 @@ Histórico imutável de todas as ações do usuário.
 | `new_value` | jsonb | Estado posterior (após a alteração) |
 | `created_at` | timestamptz | Momento exato da ação |
 
-**Índices**: `audit_log_user_id_idx` e `audit_log_created_at_idx DESC`.
+**Índices**: `audit_log_user_id_idx`, `audit_log_created_at_idx DESC` e `audit_log_entity_id_idx`.
 
 ### Segurança — Row Level Security (RLS)
 
@@ -258,6 +278,8 @@ CREATE POLICY "Users can only access their own debts"
 ON debts FOR ALL
 USING (auth.uid() = user_id);
 ```
+
+Exceção: a política `shared_users_read_debts` permite `SELECT` em `debts` para quem recebeu a dívida via `debt_shares`. Como o backend usa a `service_role` (que ignora RLS), o controle de acesso às dívidas compartilhadas é feito nas rotas (`getAccess` em `backend/routes/debts.js`).
 
 ---
 
@@ -300,7 +322,7 @@ Autentica um usuário existente.
 ### Dívidas — `/api/debts`
 
 #### `GET /api/debts`
-Retorna todas as dívidas do usuário autenticado, ordenadas por `created_at ASC`.
+Retorna as dívidas do usuário autenticado **e as compartilhadas com ele**, ordenadas por `created_at ASC`. Cada item inclui `is_owner`, `owner_email`, `shared_with` (e-mails com quem o dono compartilhou), `updated_by_email` e `updated_at`.
 
 ```json
 // Response 200
@@ -348,7 +370,7 @@ Cria uma nova dívida. Gera registro em `audit_log` com action `CRIAR`.
 ```
 
 #### `PUT /api/debts/:id`
-Atualiza uma dívida existente. Gera registro `EDITAR` em `audit_log` com `old_value` e `new_value`.
+Atualiza uma dívida existente (dono ou usuário com quem foi compartilhada). Grava `updated_by_email`/`updated_at`. Gera registro `EDITAR` em `audit_log` com `old_value` e `new_value`.
 
 ```json
 // Request — campos parciais permitidos
@@ -358,7 +380,7 @@ Atualiza uma dívida existente. Gera registro `EDITAR` em `audit_log` com `old_v
 ```
 
 #### `DELETE /api/debts/:id`
-Remove uma dívida. Gera registro `EXCLUIR` em `audit_log`.
+Remove uma dívida. Somente o dono (403 para quem recebeu compartilhamento). Gera registro `EXCLUIR` em `audit_log`.
 
 ```json
 // Response 200
@@ -366,7 +388,7 @@ Remove uma dívida. Gera registro `EXCLUIR` em `audit_log`.
 ```
 
 #### `POST /api/debts/:id/pay`
-Registra o pagamento da próxima parcela em aberto. Calcula e persiste `rem`, `total`, `paid` e `status` no servidor (evita cálculo duplicado/divergente no frontend), grava um registro em `debt_payments` com a data/horário exato (`paid_at`) e gera `PAGAR` em `audit_log`. Se a parcela paga for a última, `status` vira `paid` e a dívida passa a aparecer somente no Arquivo.
+Registra o pagamento da próxima parcela em aberto. Calcula e persiste `rem`, `total`, `paid` e `status` no servidor (evita cálculo duplicado/divergente no frontend), grava um registro em `debt_payments` com a data/horário exato (`paid_at`) e gera `PAGAR` em `audit_log`. Se a parcela paga for a última, `status` vira `paid` e a dívida passa a aparecer somente no Arquivo. Permitido ao dono e a quem recebeu o compartilhamento; o pagamento guarda `paid_by_email`. Se outra pessoa pagou a mesma parcela ao mesmo tempo, responde 409.
 
 ```json
 // Response 200
@@ -383,9 +405,33 @@ Retorna o histórico de parcelas pagas de uma dívida, ordenado por `paid_at ASC
 // Response 200
 [
   { "id": "uuid", "debt_id": "uuid", "installment_number": 1, "amount": 350.00, "paid_at": "2026-02-15T13:05:00.000Z" },
-  { "id": "uuid", "debt_id": "uuid", "installment_number": 2, "amount": 350.00, "paid_at": "2026-03-15T09:40:00.000Z" }
+  { "id": "uuid", "debt_id": "uuid", "installment_number": 2, "amount": 350.00, "paid_at": "2026-03-15T09:40:00.000Z", "paid_by_email": "bia@email.com" }
 ]
 ```
+
+#### `GET /api/debts/:id/shares`
+Lista quem tem acesso à dívida (dono ou convidado podem consultar).
+
+```json
+// Response 200
+{ "is_owner": true, "me": "uuid", "shares": [ { "shared_with_id": "uuid", "shared_with_email": "bia@email.com", "owner_email": "eu@email.com", "created_at": "..." } ] }
+```
+
+#### `POST /api/debts/:id/share`
+Compartilha a dívida com outro usuário **cadastrado no sistema**, pelo e-mail. Somente o dono. Gera `COMPARTILHAR` em `audit_log`.
+
+```json
+// Request
+{ "email": "bia@email.com" }
+
+// Response 201
+{ "shared_with_id": "uuid", "shared_with_email": "bia@email.com" }
+
+// Erros: 404 "Nenhum usuário cadastrado com este e-mail" · 409 já compartilhada · 400 próprio e-mail · 403 não é o dono
+```
+
+#### `DELETE /api/debts/:id/share/:userId`
+Remove um compartilhamento. O dono remove qualquer pessoa; o convidado só pode remover a si mesmo (sair). Gera `COMPARTILHAR` em `audit_log`.
 
 ---
 
@@ -422,7 +468,7 @@ Atualiza salário e reserva. Usa `upsert`. Gera dois registros em `audit_log` (`
 ### Auditoria — `/api/audit`
 
 #### `GET /api/audit?limit=100`
-Retorna o histórico de ações do usuário, ordenado do mais recente para o mais antigo. Limite máximo: 500.
+Retorna o histórico de ações do usuário **mais as ações de outras pessoas nas dívidas que ele criou ou que foram compartilhadas com ele**, ordenado do mais recente para o mais antigo. Limite máximo: 500. Cada item traz `actor_email` (autor) e `by_me` (se o autor é o próprio usuário).
 
 ```json
 // Response 200
@@ -486,8 +532,9 @@ Gerenciamento completo das dívidas **em aberto**. Assim que uma dívida atinge 
 - Edição de dívida existente (modal pré-preenchido)
 - Registro de pagamento de parcela (PayModal) — grava data e horário exatos via `POST /api/debts/:id/pay`
 - Consulta do histórico de parcelas pagas (componente `PaymentHistory`, exibido quando a dívida já tem ao menos 1 parcela paga)
-- Exclusão com confirmação
+- Exclusão com confirmação (botão oculto em dívidas recebidas por compartilhamento)
 - Badges coloridos por status
+- **Compartilhamento** (botão 👥, abre o `ShareModal`): o dono informa o e-mail de um usuário cadastrado; a dívida passa a aparecer também na lista dessa pessoa, que pode visualizar, editar e pagar. Dívidas compartilhadas exibem a tag "👥 Compartilhada", com quem foi compartilhada (ou por quem) e quem fez a última alteração
 
 **Status disponíveis:**
 
@@ -577,7 +624,7 @@ Consulta de dívidas quitadas (status `paid`). Não faz parte da Gestão de Dív
 - Total de valor quitado (Σ parcelas pagas × valor da parcela)
 - Histórico de parcelas pagas por dívida (componente `PaymentHistory`), com data e horário de cada pagamento (`debt_payments.paid_at`)
 - "↩ Reabrir" — retorna a dívida para a Gestão de Dívidas (status volta a `active`)
-- Exclusão definitiva com confirmação
+- Exclusão definitiva com confirmação (somente o dono da dívida)
 
 ---
 
@@ -586,7 +633,8 @@ Consulta de dívidas quitadas (status `paid`). Não faz parte da Gestão de Dív
 Log completo e filtrado de todas as ações do usuário.
 
 **Funcionalidades:**
-- Filtro por tipo de ação: TODOS, CRIAR, EDITAR, PAGAR, EXCLUIR, SALARIO, RESERVA
+- Filtro por tipo de ação: TODOS, CRIAR, EDITAR, PAGAR, EXCLUIR, COMPARTILHAR, SALARIO, RESERVA
+- Autor de cada ação ("por você" ou o e-mail de quem fez), incluindo ações de outras pessoas em dívidas compartilhadas
 - Cards de contagem por tipo de ação
 - Timeline cronológica (mais recente primeiro)
 - Comparação antes/depois para cada alteração
@@ -606,7 +654,7 @@ Log completo e filtrado de todas as ações do usuário.
 | `BrandLogo` | Logo do FinanceOS (variantes texto e ícone) |
 | `Toast` | Notificações de sucesso/erro/info temporárias |
 | `Sidebar` | Navegação lateral com menu e toggle de tema |
-| `PaymentHistory` | Lista expansível com data/horário e valor de cada parcela paga de uma dívida (usa `GET /api/debts/:id/payments`) |
+| `PaymentHistory` | Lista expansível com data/horário, valor e quem pagou cada parcela de uma dívida (usa `GET /api/debts/:id/payments`) |
 
 ### Modais
 
@@ -614,6 +662,7 @@ Log completo e filtrado de todas as ações do usuário.
 |---|---|
 | `AddDebtModal` | Formulário para criar ou editar dívida |
 | `PayModal` | Confirmação de pagamento de parcela |
+| `ShareModal` | Compartilhar dívida por e-mail, listar pessoas com acesso, remover acesso ou sair do compartilhamento |
 | `SalaryModal` | Atualização de salário e reserva de emergência |
 | `PDFPreview` | Visualização e exportação do relatório PDF |
 
@@ -801,7 +850,8 @@ c:\Projetos\financeiro\
     ├── schema.sql                    # Tabela debts + RLS
     ├── migration_audit.sql           # Tabelas audit_log e user_settings
     ├── migration_effective_date.sql  # Coluna effective_date em user_settings
-    └── migration_debt_payments.sql   # Tabela debt_payments + RLS (histórico de pagamentos)
+    ├── migration_debt_payments.sql   # Tabela debt_payments + RLS (histórico de pagamentos)
+    └── migration_debt_shares.sql     # Compartilhamento de dívidas + autor das alterações
 ```
 
 ---
@@ -830,6 +880,9 @@ supabase/migration_effective_date.sql
 
 -- 4. Histórico de pagamentos de parcelas
 supabase/migration_debt_payments.sql
+
+-- 5. Compartilhamento de dívidas e registro do autor de cada alteração
+supabase/migration_debt_shares.sql
 ```
 
 ### 2. Configurar o Backend
@@ -994,6 +1047,10 @@ CREATE POLICY "users_own_debt_payments" ON debt_payments
 CREATE INDEX debt_payments_debt_id_idx ON debt_payments (debt_id);
 CREATE INDEX debt_payments_user_id_idx ON debt_payments (user_id);
 ```
+
+### `migration_debt_shares.sql` — Compartilhamento de Dívidas
+
+Cria a tabela `debt_shares` (com RLS e índices), a política `shared_users_read_debts` em `debts`, as colunas de autoria (`debts.updated_by_email`, `debts.updated_at`, `debt_payments.paid_by_email`, `audit_log.actor_email`), o índice `audit_log_entity_id_idx` e a função `find_user_by_email` (restrita à `service_role`).
 
 ---
 

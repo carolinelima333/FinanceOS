@@ -5,6 +5,7 @@ import { Badge }        from "./shared/Badge.jsx";
 import { PaymentHistory } from "./shared/PaymentHistory.jsx";
 import { AddDebtModal } from "./modals/AddDebtModal.jsx";
 import { PayModal }     from "./modals/PayModal.jsx";
+import { ShareModal }   from "./modals/ShareModal.jsx";
 
 export function Dividas({ debts, setDebts, t, showToast }) {
   const [filter,      setFilter]      = useState("all");
@@ -15,6 +16,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
   const [showAdd, setShowAdd] = useState(false);
   const [editing, setEditing] = useState(null);
   const [paying,  setPaying]  = useState(null);
+  const [sharing, setSharing] = useState(null);
   const [viewMode, setViewMode] = useState("list");
 
   const updateStatus = async (id, status) => {
@@ -73,6 +75,11 @@ export function Dividas({ debts, setDebts, t, showToast }) {
     } catch (e) {
       showToast(e.message, "error");
     }
+  };
+
+  // Atualiza a lista com quem cada dívida está compartilhada
+  const reloadDebts = async () => {
+    try { setDebts(await api.getDebts()); } catch { /* mantém a lista atual */ }
   };
 
   const forOptions = ["all", ...Array.from(new Set(debts.map(d => d.for_).filter(Boolean)))];
@@ -135,6 +142,13 @@ export function Dividas({ debts, setDebts, t, showToast }) {
         <PayModal debt={paying} t={t}
           onPay={() => payInstallment(paying)}
           onClose={() => setPaying(null)}
+        />
+      )}
+      {sharing && (
+        <ShareModal debt={sharing} t={t} showToast={showToast}
+          onClose={() => setSharing(null)}
+          onChanged={reloadDebts}
+          onLeft={() => { setDebts(p => p.filter(d => d.id !== sharing.id)); setSharing(null); }}
         />
       )}
 
@@ -260,14 +274,14 @@ export function Dividas({ debts, setDebts, t, showToast }) {
       {/* ── LISTA ── */}
       {viewMode === "list" && (
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          {filtered.map(d => <DebtRow key={d.id} d={d} t={t} setEditing={setEditing} setPaying={setPaying} updateStatus={updateStatus} del={del}/>)}
+          {filtered.map(d => <DebtRow key={d.id} d={d} t={t} setEditing={setEditing} setPaying={setPaying} setSharing={setSharing} updateStatus={updateStatus} del={del}/>)}
           {filtered.length === 0 && <EmptyState t={t} onAdd={() => setShowAdd(true)}/>}
         </div>
       )}
 
       {/* ── CARDS POR PESSOA ── */}
       {viewMode === "group" && (
-        <GroupedView filtered={filtered} t={t} setEditing={setEditing} setPaying={setPaying} updateStatus={updateStatus} del={del} onAdd={() => setShowAdd(true)}/>
+        <GroupedView filtered={filtered} t={t} setEditing={setEditing} setPaying={setPaying} setSharing={setSharing} updateStatus={updateStatus} del={del} onAdd={() => setShowAdd(true)}/>
       )}
     </div>
   );
@@ -276,7 +290,7 @@ export function Dividas({ debts, setDebts, t, showToast }) {
 /* ─────────────────────────────────────────────────────────────
    Sub-componente: linha da listagem tradicional
 ───────────────────────────────────────────────────────────────*/
-function DebtRow({ d, t, setEditing, setPaying, updateStatus, del }) {
+function DebtRow({ d, t, setEditing, setPaying, setSharing, updateStatus, del }) {
   const instTotal = d.ti || (d.paid + d.rem);
   const pctPaid   = instTotal > 0 ? Math.round(d.paid / instTotal * 100) : 0;
   const canPay    = d.rem > 0 && d.monthly > 0;
@@ -292,10 +306,12 @@ function DebtRow({ d, t, setEditing, setPaying, updateStatus, del }) {
             <Badge status={d.status}/>
             <span style={{ fontSize:11, padding:"2px 8px", borderRadius:20, background:t.primaryDim, color:t.primary, fontWeight:600 }}>{d.for_}</span>
             {d.rem===1 && <span style={{ fontSize:11, padding:"2px 8px", borderRadius:20, background:"rgba(16,185,129,0.12)", color:"#10B981", fontWeight:700 }}>Última! 🎉</span>}
+            <SharedTag d={d}/>
           </div>
           <div style={{ fontSize:11, color:t.muted, marginBottom:10 }}>
             {d.cat}{d.due?` · Vence dia ${d.due}`:""}{d.note?` · ${d.note}`:""}
           </div>
+          <SharedInfo d={d} t={t}/>
           <div style={{ marginBottom:12 }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:5 }}>
               <span style={{ fontSize:11, color:t.muted, fontWeight:500 }}>
@@ -322,9 +338,10 @@ function DebtRow({ d, t, setEditing, setPaying, updateStatus, del }) {
           )}
           <div style={{ display:"flex", gap:5, flexWrap:"wrap", justifyContent:"flex-end" }}>
             <button onClick={() => setEditing(d)} style={{ padding:"5px 10px", borderRadius:7, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:11, background:"transparent", color:t.muted, fontFamily:"inherit" }}>✏️ Editar</button>
+            <button onClick={() => setSharing(d)} title="Compartilhar" style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(14,165,233,0.1)", color:"#0EA5E9", fontFamily:"inherit" }}>👥 Compartilhar</button>
             <button onClick={() => updateStatus(d.id,"negotiating")} style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(245,158,11,0.1)", color:"#F59E0B", fontFamily:"inherit" }}>⟳ Negociar</button>
             <button onClick={() => updateStatus(d.id,"paid")} style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(16,185,129,0.1)", color:"#10B981", fontFamily:"inherit" }}>✓ Quitar</button>
-            <button onClick={() => del(d.id, d.creditor)} style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>
+            {d.is_owner !== false && <button onClick={() => del(d.id, d.creditor)} style={{ padding:"5px 10px", borderRadius:7, border:"none", cursor:"pointer", fontSize:11, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>}
           </div>
         </div>
       </div>
@@ -354,7 +371,7 @@ function EmptyState({ t, onAdd }) {
 ───────────────────────────────────────────────────────────────*/
 const GROUP_COLORS = ["#6366F1","#10B981","#F59E0B","#0EA5E9","#EC4899","#8B5CF6","#EF4444"];
 
-function GroupedView({ filtered, t, setEditing, setPaying, updateStatus, del, onAdd }) {
+function GroupedView({ filtered, t, setEditing, setPaying, setSharing, updateStatus, del, onAdd }) {
   if (filtered.length === 0) return <EmptyState t={t} onAdd={onAdd}/>;
 
   // Agrupa dívidas por titular (for_), mantendo a ordem de primeira aparição
@@ -416,7 +433,7 @@ function GroupedView({ filtered, t, setEditing, setPaying, updateStatus, del, on
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(300px, 1fr))", gap:12 }}>
               {items.map(d => (
                 <PersonDebtCard key={d.id} d={d} t={t} accent={accent}
-                  setEditing={setEditing} setPaying={setPaying}
+                  setEditing={setEditing} setPaying={setPaying} setSharing={setSharing}
                   updateStatus={updateStatus} del={del}
                 />
               ))}
@@ -431,7 +448,7 @@ function GroupedView({ filtered, t, setEditing, setPaying, updateStatus, del, on
 /* ─────────────────────────────────────────────────────────────
    Sub-componente: card compact dentro do grupo
 ───────────────────────────────────────────────────────────────*/
-function PersonDebtCard({ d, t, accent, setEditing, setPaying, updateStatus, del }) {
+function PersonDebtCard({ d, t, accent, setEditing, setPaying, setSharing, updateStatus, del }) {
   const instTotal = d.ti || (d.paid + d.rem);
   const pctPaid   = instTotal > 0 ? Math.round(d.paid / instTotal * 100) : 0;
   const canPay    = d.rem > 0 && d.monthly > 0;
@@ -451,10 +468,12 @@ function PersonDebtCard({ d, t, accent, setEditing, setPaying, updateStatus, del
           </span>
           <Badge status={d.status}/>
           {d.rem===1 && <span style={{ fontSize:10, padding:"2px 6px", borderRadius:20, background:"rgba(16,185,129,0.12)", color:"#10B981", fontWeight:700, flexShrink:0 }}>🎉 Última!</span>}
+          <SharedTag d={d}/>
         </div>
         <div style={{ fontSize:11, color:t.muted }}>
           {d.cat}{d.due ? ` · Vence dia ${d.due}` : ""}{d.note ? ` · ${d.note}` : ""}
         </div>
+        <div style={{ marginTop:6 }}><SharedInfo d={d} t={t}/></div>
       </div>
 
       {/* Barra de progresso */}
@@ -493,10 +512,41 @@ function PersonDebtCard({ d, t, accent, setEditing, setPaying, updateStatus, del
           </button>
         )}
         <button onClick={() => setEditing(d)} style={{ padding:"8px 10px", borderRadius:9, border:`1px solid ${t.border}`, cursor:"pointer", fontSize:12, background:"transparent", color:t.muted, fontFamily:"inherit" }}>✏️</button>
+        <button onClick={() => setSharing(d)} title="Compartilhar" style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(14,165,233,0.1)", color:"#0EA5E9", fontFamily:"inherit" }}>👥</button>
         <button onClick={() => updateStatus(d.id,"negotiating")} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(245,158,11,0.1)", color:"#F59E0B", fontFamily:"inherit" }}>⟳</button>
         <button onClick={() => updateStatus(d.id,"paid")} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(16,185,129,0.1)", color:"#10B981", fontFamily:"inherit" }}>✓</button>
-        <button onClick={() => del(d.id, d.creditor)} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>
+        {d.is_owner !== false && <button onClick={() => del(d.id, d.creditor)} style={{ padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", fontSize:12, background:"rgba(239,68,68,0.1)", color:"#EF4444", fontFamily:"inherit" }}>🗑</button>}
       </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Sub-componentes: indicação de compartilhamento
+───────────────────────────────────────────────────────────────*/
+function SharedTag({ d }) {
+  const received = d.is_owner === false;
+  const given    = d.shared_with?.length > 0;
+  if (!received && !given) return null;
+  return (
+    <span title={received ? `Compartilhada por ${d.owner_email}` : `Compartilhada com ${d.shared_with.join(", ")}`}
+      style={{ fontSize:10, padding:"2px 8px", borderRadius:20, background:"rgba(14,165,233,0.12)", color:"#0EA5E9", fontWeight:700, flexShrink:0 }}>
+      👥 Compartilhada
+    </span>
+  );
+}
+
+const fmtWhen = iso => new Date(iso).toLocaleString("pt-BR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+
+function SharedInfo({ d, t }) {
+  const received = d.is_owner === false;
+  const given    = d.shared_with?.length > 0;
+  if (!received && !given) return null;
+  return (
+    <div style={{ fontSize:11, color:t.muted, marginBottom:10, lineHeight:1.5 }}>
+      {received ? <>Compartilhada por <b style={{ color:"#0EA5E9" }}>{d.owner_email}</b></>
+                : <>Compartilhada com <b style={{ color:"#0EA5E9" }}>{d.shared_with.join(", ")}</b></>}
+      {d.updated_by_email && d.updated_at && <> · Última alteração por {d.updated_by_email} em {fmtWhen(d.updated_at)}</>}
     </div>
   );
 }
