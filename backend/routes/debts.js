@@ -75,6 +75,17 @@ async function log(user, action, entity, entity_id, description, old_value, new_
 
 router.use(requireAuth);
 
+// E-mails com quem uma dívida do dono está compartilhada (direto ou pela pessoa "Para quem")
+async function sharedWithOf(debt) {
+  const [{ data: direct }, { data: people }] = await Promise.all([
+    supabase.from("debt_shares").select("shared_with_email").eq("debt_id", debt.id),
+    debt.for_
+      ? supabase.from("person_shares").select("shared_with_email").eq("owner_id", debt.user_id).eq("person_name", debt.for_)
+      : Promise.resolve({ data: [] }),
+  ]);
+  return [...new Set([...(direct ?? []), ...(people ?? [])].map(s => s.shared_with_email))];
+}
+
 router.get("/", async (req, res) => {
   const me = req.user.id;
 
@@ -139,7 +150,8 @@ router.post("/", async (req, res) => {
     null, data
   );
 
-  res.status(201).json({ ...data, is_owner: true, owner_email: req.user.email, shared_with: [] });
+  // Se a pessoa ("Para quem") já está compartilhada, a dívida nova já nasce compartilhada
+  res.status(201).json({ ...data, is_owner: true, owner_email: req.user.email, shared_with: await sharedWithOf(data) });
 });
 
 router.put("/:id", async (req, res) => {
@@ -177,7 +189,8 @@ router.put("/:id", async (req, res) => {
     old, data
   );
 
-  res.json(data);
+  // Só o dono vê com quem compartilhou; muda se o "Para quem" mudou
+  res.json(access.isOwner ? { ...data, shared_with: await sharedWithOf(data) } : data);
 });
 
 router.get("/:id/payments", async (req, res) => {

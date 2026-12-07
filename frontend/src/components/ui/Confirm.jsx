@@ -4,6 +4,7 @@ import { Button } from "./Button.jsx";
 
 // Substitui o window.confirm do navegador por um diálogo do próprio app.
 // Uso: const confirm = useConfirm(); if (await confirm({ title, message, confirmLabel, danger:true })) ...
+// Com extraLabel aparece um terceiro botão (principal) e a resposta pode ser "extra".
 const Ctx = createContext(async () => false);
 
 export function ConfirmProvider({ t, children }) {
@@ -24,9 +25,12 @@ export function ConfirmProvider({ t, children }) {
         <Modal t={t} title={req.title} icon={req.danger ? "alert" : req.icon} tone={req.danger ? "#EF4444" : undefined} onClose={() => close(false)} maxWidth={400}
           footer={<>
             <Button t={t} variant="secondary" onClick={() => close(false)}>{req.cancelLabel ?? "Cancelar"}</Button>
-            <Button t={t} variant={req.danger ? "danger" : "primary"} onClick={() => close(true)} autoFocus>
+            <Button t={t} variant={req.danger ? "danger" : req.extraLabel ? "secondary" : "primary"} onClick={() => close(true)} autoFocus={!req.extraLabel}>
               {req.confirmLabel ?? "Confirmar"}
             </Button>
+            {req.extraLabel && (
+              <Button t={t} variant="primary" icon={req.extraIcon} onClick={() => close("extra")} autoFocus>{req.extraLabel}</Button>
+            )}
           </>}>
           {req.message && <div style={{ fontSize:14, color:t.muted, lineHeight:1.5 }}>{req.message}</div>}
         </Modal>

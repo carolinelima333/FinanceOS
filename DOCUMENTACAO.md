@@ -386,7 +386,8 @@ Cria uma nova dívida. Gera registro em `audit_log` com action `CRIAR`.
   "note": "Compras de dezembro"
 }
 
-// Response 201 — objeto da dívida criada
+// Response 201 — objeto da dívida criada, com is_owner, owner_email e shared_with
+// (se o "Para quem" já está compartilhado via person_shares, a dívida já nasce compartilhada e shared_with traz os e-mails)
 ```
 
 #### `PUT /api/debts/:id`
@@ -396,7 +397,8 @@ Atualiza uma dívida existente (dono ou usuário com quem foi compartilhada). Gr
 // Request — campos parciais permitidos
 { "status": "paid", "rem": 0, "total": 0 }
 
-// Response 200 — objeto atualizado
+// Response 200 — objeto atualizado; para o dono inclui shared_with recalculado
+// (muda quando o "Para quem" é trocado para uma pessoa compartilhada)
 ```
 
 #### `DELETE /api/debts/:id`
@@ -592,6 +594,10 @@ Gerenciamento completo das dívidas **em aberto**. Assim que uma dívida atinge 
 - Badges coloridos por status
 - **Compartilhamento** (botão 👥, abre o `ShareModal`): o dono informa o e-mail de um usuário cadastrado (com sugestões de e-mails cadastrados enquanto digita); a dívida passa a aparecer também na lista dessa pessoa, que pode visualizar, editar e pagar.
 - **Compartilhar todas de uma pessoa**: botão "👥 Compartilhar todas de {pessoa}" ao lado dos filtros "Para quem" (quando uma pessoa está selecionada) e "👥 Compartilhar todas" no cabeçalho de cada grupo da visão **Por pessoa**. Compartilha todas as dívidas daquele titular, incluindo as criadas depois. Só aparece para o dono das dívidas. Dívidas compartilhadas exibem a tag "👥 Compartilhada", com quem foi compartilhada (ou por quem) e quem fez a última alteração
+- **Ao adicionar uma dívida (ou trocar o "Para quem")** de uma pessoa:
+  - se a pessoa já está compartilhada (todas as dívidas), a dívida é compartilhada automaticamente e o aviso informa com quem
+  - se só algumas dívidas dela foram compartilhadas uma a uma, aparece a pergunta **"Compartilhar esta dívida?"** com os e-mails já usados e três opções: **Agora não**, **Só esta** (compartilha esta dívida) ou **Todas de {pessoa}** (compartilha a pessoa inteira — as próximas dívidas dela já entram compartilhadas, sem perguntar de novo)
+  - o `useConfirm` aceita `extraLabel`/`extraIcon` para um terceiro botão, que responde `"extra"`
 
 **Status disponíveis:**
 

@@ -58,12 +58,54 @@ export function Dividas({ debts, setDebts, t, showToast }) {
     }
   };
 
+  // Depois de criar (ou mudar o "Para quem" de) uma dívida minha:
+  // - pessoa já compartilhada → a dívida já foi compartilhada sozinha; só avisa
+  // - outras dívidas da pessoa compartilhadas uma a uma → pergunta se compartilha esta (ou todas)
+  const offerShare = async (debt, verb) => {
+    const person = debt.for_;
+    if (!person || debt.is_owner === false) return showToast(`✓ Dívida ${verb}!`);
+    if (debt.shared_with?.length) {
+      return showToast(`✓ Dívida ${verb} e compartilhada automaticamente com ${debt.shared_with.join(", ")}`);
+    }
+    const emails = [...new Set(debts
+      .filter(d => d.id !== debt.id && d.is_owner !== false && d.for_ === person)
+      .flatMap(d => d.shared_with ?? []))];
+    showToast(`✓ Dívida ${verb}!`);
+    if (!emails.length) return;
+
+    const answer = await confirm({
+      title: "Compartilhar esta dívida?",
+      icon: "users",
+      message: <>Você já compartilhou dívidas de <b>{person}</b> com <b style={{ color:"#0EA5E9", overflowWrap:"anywhere" }}>{emails.join(", ")}</b>.
+        <br/><br/>Compartilhar <b>só esta</b> dívida, ou <b>todas as de {person}</b> — incluindo as que você adicionar no futuro, sem perguntar de novo?</>,
+      cancelLabel: "Agora não", confirmLabel: "Só esta", extraLabel: `Todas de ${person}`, extraIcon: "users",
+    });
+    if (!answer) return;
+    try {
+      if (answer === "extra") {
+        for (const email of emails) {
+          try { await api.sharePerson(person, email); }
+          catch (e) { if (!/já estão compartilhadas/.test(e.message)) throw e; }
+        }
+        setDebts(p => p.map(d => d.is_owner !== false && d.for_ === person
+          ? { ...d, shared_with: [...new Set([...(d.shared_with ?? []), ...emails])] } : d));
+        showToast(`✓ Todas as dívidas de ${person} compartilhadas com ${emails.join(", ")} — as próximas também`);
+      } else {
+        for (const email of emails) await api.shareDebt(debt.id, email);
+        setDebts(p => p.map(d => d.id === debt.id ? { ...d, shared_with: emails } : d));
+        showToast(`✓ Dívida compartilhada com ${emails.join(", ")}`);
+      }
+    } catch (e) {
+      showToast(e.message, "error");
+    }
+  };
+
   const addDebt = async (data) => {
     try {
       const created = await api.createDebt(data);
       setDebts(p => [...p, created]);
-      showToast("✓ Dívida adicionada!");
       setShowAdd(false);
+      offerShare(created, "adicionada");
     } catch (e) {
       showToast(e.message, "error");
     }
@@ -71,10 +113,13 @@ export function Dividas({ debts, setDebts, t, showToast }) {
 
   const saveEdit = async (data) => {
     try {
+      const before = editing;
       const updated = await api.updateDebt(editing.id, data);
       setDebts(p => p.map(d => d.id === editing.id ? { ...d, ...updated } : d));
-      showToast("✓ Atualizada!");
       setEditing(null);
+      // Mudou o "Para quem": a pessoa nova pode estar compartilhada
+      if (updated.for_ !== before.for_) offerShare({ ...before, ...updated }, "atualizada");
+      else showToast("✓ Atualizada!");
     } catch (e) {
       showToast(e.message, "error");
     }
