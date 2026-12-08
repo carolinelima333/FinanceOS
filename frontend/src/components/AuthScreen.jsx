@@ -19,7 +19,7 @@ const FEATURES = [
   { icon: "users",   color: "#F59E0B", title: "Compartilhamento",         desc: "Divida o controle com quem você confia" },
 ];
 
-const MIN_PASS = 6;
+const MIN_PASS = 8; // mesmo mínimo do backend (routes/auth.js)
 
 const CSS = `
   @keyframes auth-in   { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
@@ -27,7 +27,18 @@ const CSS = `
   .auth-card  { animation: auth-in .45s ease both; }
   .auth-feat  { animation: auth-in .5s ease both; }
   .auth-input::placeholder { color: rgba(123,143,166,0.55); }
-  .auth-input:-webkit-autofill { -webkit-text-fill-color:#EDF2FF; -webkit-box-shadow:0 0 0 40px #0C1424 inset; caret-color:#EDF2FF; }
+  /* Preenchimento automático do navegador: mantém fundo escuro e texto claro (o estilo inline do campo
+     venceria sem !important, deixando texto branco sobre o fundo azul-claro do Chrome) */
+  .auth-input:-webkit-autofill,
+  .auth-input:-webkit-autofill:hover,
+  .auth-input:-webkit-autofill:focus,
+  .auth-input:autofill {
+    -webkit-text-fill-color: #EDF2FF !important;
+    caret-color: #EDF2FF;
+    -webkit-box-shadow: 0 0 0 1000px #111B2E inset !important;
+    box-shadow: 0 0 0 1000px #111B2E inset !important;
+    transition: background-color 9999s ease-out 0s;
+  }
   .auth-submit:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(99,102,241,0.55) !important; }
   .auth-link { background:none; border:none; padding:0; cursor:pointer; font-family:inherit; color:#818CF8; font-weight:600; }
   .auth-link:hover { color:#A5B4FC; text-decoration:underline; }
