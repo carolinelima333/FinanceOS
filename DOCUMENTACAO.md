@@ -625,6 +625,20 @@ Retorna o histórico de ações do usuário **mais as ações de outras pessoas 
 
 ## 6. Frontend — Telas e Componentes
 
+### Tela de entrada: Login e Cadastro (`AuthScreen.jsx`)
+
+Exibida enquanto não há sessão. No desktop, painel esquerdo com a marca, o título e os destaques do sistema (Gestão de Dívidas, Planejamento, Relatórios, Compartilhamento); no mobile (≤ 900px) só o formulário, com o logo acima.
+
+**Funcionalidades:**
+- Abas **Entrar** / **Criar conta** dentro de um card; o cadastro pede também o nome completo
+- Formulário `<form>` real: Enter envia de qualquer campo e o navegador oferece salvar/preencher a senha (`autocomplete` `email`, `name`, `current-password` / `new-password`)
+- Campos com ícone, rótulo associado e destaque ao focar; botão mostrar/ocultar senha (ícones `eye`/`eyeOff`)
+- Aviso de **Caps Lock ativado** no campo de senha
+- Validação no navegador: e-mail e senha obrigatórios; no cadastro, nome obrigatório e senha com no mínimo 6 caracteres
+- Botão com spinner durante o envio ("Entrando..." / "Criando conta...")
+- Erros em caixa vermelha (`role="alert"`); avisos (ex.: "Confirme seu e-mail para continuar.") em caixa azul
+- "Esqueci minha senha" informa que a recuperação pelo app ainda não está disponível (não há rota de redefinição de senha no backend)
+
 ### Tela 1: Dashboard
 
 Visão geral consolidada da situação financeira.
