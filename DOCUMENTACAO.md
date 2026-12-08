@@ -652,6 +652,7 @@ Gerenciamento completo das dívidas **em aberto**. Assim que uma dívida atinge 
 - Listagem em cards com informações resumidas (somente dívidas não quitadas)
 - Filtros: status (Todas, Em aberto, Em atraso, Negociando), titular (`for_`), mês/ano de vencimento
 - Busca por nome do credor
+- Paginação client-side: 5 dívidas por página, com navegação "Anterior"/"Próxima" e "Página X de Y" (exibida só quando há mais de 5; volta ao topo ao trocar de página; reinicia para a página 1 ao mudar status, mês, ano, "Para quem", busca ou visualização). Vale para as visões **Lista** e **Por pessoa** — nesta, a página mostra só os cards daquela página (grupos sem cards ficam ocultos), mas o cabeçalho de cada pessoa mantém a quantidade e os totais de todas as dívidas filtradas dela. Ao abrir uma dívida pela notificação, a tela vai direto para a página em que ela está
 - Criação de nova dívida (modal)
 - Edição de dívida existente (modal pré-preenchido)
 - Registro de pagamento de parcela (PayModal) — grava data e horário exatos via `POST /api/debts/:id/pay`

@@ -10,6 +10,8 @@ import { Button, IconButton } from "./ui/Button.jsx";
 import { Icon }         from "./ui/Icon.jsx";
 import { useConfirm }   from "./ui/Confirm.jsx";
 
+const PAGE_SIZE = 5;
+
 export function Dividas({ debts, setDebts, t, showToast, focus }) {
   const [filter,      setFilter]      = useState("all");
   const [filterFor,   setFilterFor]   = useState("all");
@@ -23,6 +25,17 @@ export function Dividas({ debts, setDebts, t, showToast, focus }) {
   const [sharingPerson, setSharingPerson] = useState(null);
   const confirm = useConfirm();
   const [viewMode, setViewMode] = useState("list");
+
+  // Paginação: a página vale só para a combinação de filtros em que foi escolhida;
+  // mudou um filtro, a busca ou a visualização → volta para a página 1
+  const pageKeyOf = (f, ff, fm, fy, s, vm) => [f, ff, fm, fy, s, vm].join("|");
+  const pageKey = pageKeyOf(filter, filterFor, filterMonth, filterYear, search, viewMode);
+  const [pageState, setPageState] = useState({ key: pageKey, n: 1 });
+  const page = pageState.key === pageKey ? pageState.n : 1;
+  const goToPage = (n) => {
+    setPageState({ key: pageKey, n });
+    window.scrollTo({ top:0, behavior:"smooth" });
+  };
 
   // Veio de uma notificação: mostra a dívida compartilhada (rola até ela e destaca)
   // ou filtra pelas dívidas da pessoa compartilhada
@@ -45,6 +58,9 @@ export function Dividas({ debts, setDebts, t, showToast, focus }) {
     if (d.status === "paid") { showToast(`"${d.creditor}" já foi quitada — está no Arquivo.`); return; }
     clearFilters();
     setFilterFor("all");
+    // Abre a página em que a dívida aparece com os filtros limpos
+    const idx = debts.filter(x => x.status !== "paid").findIndex(x => x.id === d.id);
+    setPageState({ key: pageKeyOf("all", "all", "all", "all", "", "list"), n: Math.floor(Math.max(idx, 0) / PAGE_SIZE) + 1 });
     setHighlight(d.id);
     setTimeout(() => document.getElementById(`debt-${d.id}`)?.scrollIntoView({ behavior:"smooth", block:"center" }), 80);
     setTimeout(() => setHighlight(h => (h === d.id ? null : h)), 6000);
@@ -231,6 +247,10 @@ export function Dividas({ debts, setDebts, t, showToast, focus }) {
 
   const totalVisible = filtered.reduce((s,d) => s + d.total, 0);
 
+  const totalPages  = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages); // evita página vazia após quitar/excluir
+  const pageItems   = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   return (
     <div>
       {(showAdd || editing) && (
@@ -381,14 +401,24 @@ export function Dividas({ debts, setDebts, t, showToast, focus }) {
       {/* ── LISTA ── */}
       {viewMode === "list" && (
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
-          {filtered.map(d => <DebtRow key={d.id} d={d} t={t} highlight={highlight === d.id} setEditing={setEditing} setPaying={setPaying} setSharing={setSharing} updateStatus={updateStatus} del={del}/>)}
+          {pageItems.map(d => <DebtRow key={d.id} d={d} t={t} highlight={highlight === d.id} setEditing={setEditing} setPaying={setPaying} setSharing={setSharing} updateStatus={updateStatus} del={del}/>)}
           {filtered.length === 0 && <EmptyState t={t} onAdd={() => setShowAdd(true)}/>}
         </div>
       )}
 
       {/* ── CARDS POR PESSOA ── */}
       {viewMode === "group" && (
-        <GroupedView filtered={filtered} t={t} setEditing={setEditing} setPaying={setPaying} setSharing={setSharing} updateStatus={updateStatus} del={del} onAdd={() => setShowAdd(true)} onSharePerson={setSharingPerson} ownsPerson={ownsPerson}/>
+        <GroupedView filtered={filtered} pageItems={pageItems} t={t} setEditing={setEditing} setPaying={setPaying} setSharing={setSharing} updateStatus={updateStatus} del={del} onAdd={() => setShowAdd(true)} onSharePerson={setSharingPerson} ownsPerson={ownsPerson}/>
+      )}
+
+      {filtered.length > PAGE_SIZE && (
+        <div style={{ display:"flex", justifyContent:"center", alignItems:"center", gap:10, marginTop:16 }}>
+          <Button t={t} size="sm" variant="secondary" icon="chevronLeft" onClick={() => goToPage(Math.max(1, currentPage - 1))} disabled={currentPage === 1}>Anterior</Button>
+          <span style={{ fontSize:12, color:t.muted }}>Página {currentPage} de {totalPages}</span>
+          <Button t={t} size="sm" variant="secondary" onClick={() => goToPage(Math.min(totalPages, currentPage + 1))} disabled={currentPage === totalPages}>
+            Próxima <Icon name="chevronRight" size={14}/>
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -484,10 +514,12 @@ function EmptyState({ t, onAdd }) {
 ───────────────────────────────────────────────────────────────*/
 const GROUP_COLORS = ["#6366F1","#10B981","#F59E0B","#0EA5E9","#EC4899","#8B5CF6","#EF4444"];
 
-function GroupedView({ filtered, t, setEditing, setPaying, setSharing, updateStatus, del, onAdd, onSharePerson, ownsPerson }) {
+function GroupedView({ filtered, pageItems, t, setEditing, setPaying, setSharing, updateStatus, del, onAdd, onSharePerson, ownsPerson }) {
   if (filtered.length === 0) return <EmptyState t={t} onAdd={onAdd}/>;
 
-  // Agrupa dívidas por titular (for_), mantendo a ordem de primeira aparição
+  // Agrupa dívidas por titular (for_), mantendo a ordem de primeira aparição.
+  // Totais e cor de cada pessoa usam o conjunto completo; só os cards da página atual aparecem.
+  const onPage = new Set(pageItems.map(d => d.id));
   const order = [];
   const map = {};
   filtered.forEach(d => {
@@ -499,10 +531,12 @@ function GroupedView({ filtered, t, setEditing, setPaying, setSharing, updateSta
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:28 }}>
       {order.map((person, gi) => {
-        const items      = map[person];
+        const all        = map[person];
+        const items      = all.filter(d => onPage.has(d.id));
+        if (items.length === 0) return null;
         const accent     = GROUP_COLORS[gi % GROUP_COLORS.length];
-        const monthlySum = items.reduce((s,d) => s + (d.monthly||0), 0);
-        const totalSum   = items.reduce((s,d) => s + (d.total||0), 0);
+        const monthlySum = all.reduce((s,d) => s + (d.monthly||0), 0);
+        const totalSum   = all.reduce((s,d) => s + (d.total||0), 0);
 
         return (
           <div key={person}>
@@ -526,7 +560,7 @@ function GroupedView({ filtered, t, setEditing, setPaying, setSharing, updateSta
                 <div>
                   <div style={{ fontSize:16, fontWeight:700, color:t.text }}>{person}</div>
                   <div style={{ fontSize:12, color:t.muted, marginTop:2 }}>
-                    {items.length} dívida{items.length!==1?"s":""}
+                    {all.length} dívida{all.length!==1?"s":""}
                   </div>
                 </div>
               </div>
